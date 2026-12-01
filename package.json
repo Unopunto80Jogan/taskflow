@@ -1,0 +1,15 @@
+{
+  "name": "taskflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TaskFlow: aplicación de tareas con HTML, Tailwind CSS y JavaScript",
+  "license": "MIT",
+  "scripts": {
+    "build": "tailwindcss -i ./src/input.css -o ./public/css/output.css --minify",
+    "dev": "tailwindcss -i ./src/input.css -o ./public/css/output.css --watch",
+    "serve": "npx --yes serve public -l 3000"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

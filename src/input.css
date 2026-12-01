@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Botón de filtro reutilizado 3 veces; el estado activo lo marca JS con .is-active */
+@layer components {
+  .filter-btn {
+    @apply rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-500 transition
+      hover:bg-slate-100 hover:text-slate-900
+      focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40;
+  }
+  .filter-btn.is-active {
+    @apply border-primary bg-primary text-white hover:bg-primary-dark hover:text-white;
+  }
+}
+
+/* Respeta la preferencia "reducir movimiento" del sistema operativo (accesibilidad) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Animación de entrada de una tarea nueva (paso 5) */
+@keyframes task-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-task-in {
+  animation: task-in 0.25s ease-out;
+}
