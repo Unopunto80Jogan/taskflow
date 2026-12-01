@@ -1,0 +1,182 @@
+/* ==========================================================
+   TaskFlow - CSS puro (paso 3a)
+   Enfoque mobile-first: base = móvil, media query = escritorio.
+   ========================================================== */
+
+/* 1. Variables de diseño ---------------------------------- */
+:root {
+  --color-bg: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-text: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-primary: #4f46e5;
+  --color-primary-dark: #4338ca;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-low: #16a34a;
+  --color-medium: #d97706;
+  --color-high: #dc2626;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 0.75rem;
+  --space: 1rem;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+
+/* 2. Reset mínimo ----------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.5;
+}
+
+/* 3. Cabecera y pie --------------------------------------- */
+.site-header {
+  padding: 1.5rem var(--space);
+  text-align: center;
+  color: #fff;
+  background: var(--color-primary);
+}
+.site-header__title { margin: 0; font-size: 1.75rem; }
+.site-header__subtitle { margin: 0.25rem 0 0; opacity: 0.9; }
+
+.site-footer {
+  padding: var(--space);
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* 4. Layout con Flexbox ----------------------------------- */
+.layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column; /* móvil: una columna */
+  gap: var(--space);
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--space);
+}
+.main { flex: 1; display: flex; flex-direction: column; gap: var(--space); }
+.sidebar { display: flex; flex-direction: column; }
+
+/* 5. Tarjetas --------------------------------------------- */
+.card {
+  padding: var(--space);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: var(--space);
+}
+.card__title { margin: 0 0 0.75rem; font-size: 1.125rem; }
+.card__header .card__title { margin: 0; }
+
+/* 6. Formulario ------------------------------------------- */
+.task-form { display: flex; flex-direction: column; gap: 0.75rem; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; }
+.field__label { font-size: 0.875rem; font-weight: 600; }
+.field__input {
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+.field__input:hover { border-color: var(--color-muted); }
+.field__input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
+  border-color: var(--color-primary);
+}
+.form-error { margin: 0.5rem 0 0; color: var(--color-danger); font-size: 0.875rem; }
+
+/* 7. Botones ---------------------------------------------- */
+.btn {
+  padding: 0.6rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s, transform 0.1s;
+}
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.btn--primary { color: #fff; background: var(--color-primary); }
+.btn--primary:hover { background: var(--color-primary-dark); }
+.btn--danger { color: var(--color-danger); background: transparent; border-color: var(--color-danger); padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+.btn--danger:hover { color: #fff; background: var(--color-danger-dark); }
+.btn--ghost { width: 100%; margin-top: var(--space); color: var(--color-muted); background: transparent; border-color: var(--color-border); }
+.btn--ghost:hover { color: var(--color-text); background: var(--color-bg); }
+
+/* 8. Filtros ---------------------------------------------- */
+.filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.filter {
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  color: var(--color-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+.filter:hover { color: var(--color-text); background: var(--color-bg); }
+.filter:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.filter.is-active { color: #fff; background: var(--color-primary); border-color: var(--color-primary); }
+
+/* 9. Lista de tareas -------------------------------------- */
+.task-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+.task {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+.task:hover { background: var(--color-bg); }
+.task__check { width: 1.15rem; height: 1.15rem; accent-color: var(--color-primary); cursor: pointer; }
+.task__title { flex: 1; word-break: break-word; }
+.task.is-completed .task__title { text-decoration: line-through; color: var(--color-muted); }
+.task__priority { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+.task[data-priority="low"] .task__priority { color: var(--color-low); }
+.task[data-priority="medium"] .task__priority { color: var(--color-medium); }
+.task[data-priority="high"] .task__priority { color: var(--color-high); }
+.empty-state { margin: 0; padding: 1rem; text-align: center; color: var(--color-muted); }
+
+/* 10. Estadísticas ---------------------------------------- */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0; }
+.stats__item { padding: 0.75rem; text-align: center; background: var(--color-bg); border-radius: 0.5rem; }
+.stats__item dt { font-size: 0.75rem; color: var(--color-muted); }
+.stats__item dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+
+/* 11. Escritorio (>= 768 px) ------------------------------ */
+@media (min-width: 768px) {
+  .layout { flex-direction: row; align-items: flex-start; }
+  .sidebar { width: 16rem; flex-shrink: 0; }
+  .task-form { flex-direction: row; align-items: flex-end; }
+  .card__header { flex-direction: row; align-items: center; justify-content: space-between; }
+  .stats { grid-template-columns: 1fr; }
+}
+
+[hidden] { display: none !important; }
