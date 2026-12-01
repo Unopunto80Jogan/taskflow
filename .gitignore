@@ -1,0 +1,7 @@
+node_modules/
+public/css/output.css
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
+docs/
