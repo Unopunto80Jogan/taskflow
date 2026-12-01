@@ -84,12 +84,14 @@ form.addEventListener("submit", (event) => {
   try {
     const task = createTask(input.value, prioritySelect.value);
     formError.hidden = true;
+    input.removeAttribute("aria-invalid");
     update([task, ...tasks]);
     form.reset();
     input.focus();
   } catch (error) {
     formError.textContent = error.message;
     formError.hidden = false;
+    input.setAttribute("aria-invalid", "true");
     input.focus();
   }
 });
