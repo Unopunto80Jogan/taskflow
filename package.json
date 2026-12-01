@@ -9,9 +9,10 @@
     "build": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --minify",
     "dev": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --watch",
     "test": "node --test test/",
-    "serve": "npx --yes serve public -l 3000"
+    "serve": "serve public -l 3000"
   },
   "devDependencies": {
+    "serve": "14.2.4",
     "tailwindcss": "3.4.17"
   }
 }
