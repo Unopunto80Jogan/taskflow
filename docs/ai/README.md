@@ -22,14 +22,18 @@ Documentación de la Fase 2: integración de herramientas de inteligencia artifi
 
 ## Estado de la documentación
 
-| Documento | Estado |
-|-----------|--------|
-| Estructura inicial | Completada (paso 1) |
-| Resto de documentos | Se completan en los pasos 2 a 5 |
+| Paso | Documento | Estado |
+|------|-----------|--------|
+| 1 | Estructura de docs/ai | Completado |
+| 2 | 01-comparativa-asistentes y 03-prompts | Banco de pruebas y columna de Claude completados. **Columna de ChatGPT pendiente** (requiere una clave de API) |
+| 3 | 02-flujo-cursor | Pendiente |
+| 4 | 04-refactorizacion-y-mcp | Pendiente |
+| 5 | 05-prompt-engineering y 06-reflexion | Pendiente |
 
 ## Cómo reproducir las comprobaciones
 
 ```bash
 npm install
-npm run check     # lint + tipos + tests + build
+npm test          # 35 tests: lógica, banco de pruebas, cliente de la API y enlaces de la documentación
+npm run ai:score  # puntuación objetiva de los asistentes
 ```

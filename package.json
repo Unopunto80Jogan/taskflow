@@ -9,7 +9,10 @@
     "build": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --minify",
     "dev": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --watch",
     "test": "node --test test/",
-    "serve": "serve public -l 3000"
+    "serve": "serve public -l 3000",
+    "ai:dry": "node tools/ai-compare/run-openai.mjs --dry-run",
+    "ai:run": "node tools/ai-compare/run-openai.mjs",
+    "ai:score": "node tools/ai-compare/score.mjs"
   },
   "devDependencies": {
     "serve": "14.2.4",
