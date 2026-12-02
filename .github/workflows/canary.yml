@@ -1,0 +1,47 @@
+name: Canary
+
+# Comprueba que la web DESPLEGADA está sana:
+#  - tras cada despliegue de producción en Vercel,
+#  - cada 6 horas (detecta roturas que no vienen de un despliegue: caída, dominio, configuración),
+#  - a mano, desde la pestaña Actions.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "URL a comprobar (vacío = producción)"
+        required: false
+        default: ""
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    # En deployment_status solo se ejecuta si el despliegue de producción terminó bien.
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment_status.environment, 'roduction'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Las entradas externas llegan por variable de entorno, nunca interpoladas dentro del script.
+      INPUT_BASE_URL: ${{ inputs.base_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Elegir la URL
+        run: |
+          if [ -n "$INPUT_BASE_URL" ]; then
+            echo "BASE_URL=$INPUT_BASE_URL" >> "$GITHUB_ENV"
+          else
+            echo "BASE_URL=https://taskflow-eosin-five.vercel.app" >> "$GITHUB_ENV"
+          fi
+      # No hace falta npm ci: los canary solo usan módulos integrados de Node.
+      - name: Ejecutar tests canary
+        run: npm run test:canary

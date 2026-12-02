@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOpenAIClient, extractJsBlock } from "../tools/ai-compare/openai-client.mjs";
+import { createOpenAIClient, extractJsBlock } from "../../tools/ai-compare/openai-client.mjs";
 
 const ok = (text) => ({
   ok: true,

@@ -1,5 +1,5 @@
 // Carga un candidato (código generado por un asistente) según la variable CANDIDATES.
-// Uso: CANDIDATES=docs/ai/ejercicios/candidatos/claude node --test docs/ai/ejercicios/specs/
+// Uso: CANDIDATES=docs/ai/ejercicios/candidatos/claude node --test test/ai/specs/
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";

@@ -18,7 +18,7 @@ const NAMES = { claude: "Claude", chatgpt: "ChatGPT" };
 
 /** Ejecuta un spec contra un asistente y devuelve {pass, total}. */
 function runSpec(assistant, moduleName) {
-  const spec = resolve(EX, `specs/${moduleName}.spec.mjs`);
+  const spec = resolve(ROOT, `test/ai/specs/${moduleName}.spec.mjs`);
   const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", spec], {
     env: { ...process.env, CANDIDATES: resolve(EX, `candidatos/${assistant}`), NODE_NO_WARNINGS: "1" },
     encoding: "utf8",

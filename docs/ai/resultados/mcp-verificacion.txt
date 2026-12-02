@@ -1,0 +1,37 @@
+Servidor: secure-filesystem-server 0.2.0 (protocolo 2024-11-05)
+Herramientas (14): read_file, read_text_file, read_media_file, read_multiple_files, write_file, edit_file, create_directory, list_directory, list_directory_with_sizes, directory_tree, move_file, search_files, get_file_info, list_allowed_directories
+
+--- directory_tree de public/js ---
+[
+  {
+    "name": "app.js",
+    "type": "file"
+  },
+  {
+    "name": "domain",
+    "type": "directory",
+    "children": [
+      {
+        "name": "tasks.js",
+        "type": "file"
+      },
+      {
+
+--- search_files ".test.js" (subcadena) ---
+<proyecto>\test\ai\ai-bench.test.js
+<proyecto>\test\ai\ai-tools.test.js
+<proyecto>\test\canary\production.test.js
+<proyecto>\test\docs\docs-links.test.js
+<proyecto>\test\integration\app.test.js
+<proyecto>\test\mcp\config.test.js
+<proyecto>\test\mcp\filesystem.test.js
+<proyecto>\test\tools\canary-lib.test.js
+<proyecto>\test\unit\storage.test.js
+<proyecto>\test\unit\store.test.js
+<proyecto>\test\unit\tasks.test.js
+<proyecto>\test\unit\validation.test.js
+
+--- search_files "app" dentro de public/js ---
+<proyecto>\public\js\app.js
+
+Sandbox: leer fuera de la carpeta permitida BLOQUEADO (correcto)

@@ -28,7 +28,7 @@ Cada vez que algo se confirme, se anota en las tablas de evidencias.
 1. Descargar Cursor desde su web oficial (<https://cursor.com>) e instalarlo.
 2. Iniciar sesión (el plan gratuito basta para el ejercicio).
 3. Si ofrece importar la configuración de VS Code (extensiones, atajos, tema), aceptar: el proyecto ya se usa con VS Code.
-4. Abrir la carpeta del proyecto: `File → Open Folder → C:\Users\UNOPUNTO80\taskflow`.
+4. Abrir la carpeta del proyecto: `File → Open Folder` y elegir la carpeta donde clonaste `taskflow`.
 5. Comprobar que el terminal integrado funciona:
 
 ```powershell
