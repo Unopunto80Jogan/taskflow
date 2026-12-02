@@ -34,6 +34,6 @@ Documentación de la Fase 2: integración de herramientas de inteligencia artifi
 
 ```bash
 npm install
-npm test          # 215 tests: unitarios, integración, banco de IA, documentación, MCP y herramientas
+npm test          # 240 tests: unitarios, integración, banco de IA, documentación, MCP y herramientas
 npm run ai:score  # puntuación objetiva de los asistentes
 ```

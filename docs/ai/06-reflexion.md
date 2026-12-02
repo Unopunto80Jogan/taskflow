@@ -13,7 +13,7 @@
 |-----------|----------------------------|
 | **Detección de errores** | En la [comparativa](01-comparativa-asistentes.md), Claude identificó los 9 fallos introducidos a propósito. Esos fallos son ahora tests de regresión permanentes ([documento 04](04-refactorizacion-y-mcp.md#9-los-fallos-de-la-comparativa-convertidos-en-tests-de-regresión)) |
 | **Velocidad en tareas acotadas** | Funciones con validación y JSDoc completas en una sola iteración (`debounce`, `sortTasks`, `parseQuickAdd`, `createHistory`: 32/32 tests) |
-| **Volumen de pruebas** | De 5 tests en la fase 1 a 215 en la fase 2, con 100 % de cobertura de líneas y 30/30 mutantes detectados |
+| **Volumen de pruebas** | De 5 tests en la fase 1 a 240 en la fase 2, con 100 % de cobertura de líneas y 30/30 mutantes detectados |
 | **Refactorización guiada** | Separación en capas sin cambiar el comportamiento, verificada con jsdom y en Chrome real |
 | **Documentación** | JSDoc en todas las funciones públicas, comprobado por `tsc` en modo estricto |
 | **Automatización de la verificación** | Banco de pruebas, cliente de la API, prueba de mutación, canary y CI construidos y probados |

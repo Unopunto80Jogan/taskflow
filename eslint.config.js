@@ -16,8 +16,9 @@ export default [
       // Material de ejercicios con errores a propósito (ver docs/ai/ejercicios/bugs/ground-truth.json)
       "docs/ai/ejercicios/bugs/",
       "docs/ai/ejercicios/candidatos/_control-negativo/",
-      // Respuestas de asistentes: se evalúan con tests, no con el linter
-      "docs/ai/ejercicios/candidatos/chatgpt/",
+      // Soluciones de los asistentes y de la persona (sin IA): se conservan tal cual como
+      // evidencia del experimento y se evalúan con tests, no con el linter
+      "docs/ai/ejercicios/candidatos/",
     ],
   },
   js.configs.recommended,
