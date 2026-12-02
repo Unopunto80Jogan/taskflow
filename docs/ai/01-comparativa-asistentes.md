@@ -31,10 +31,10 @@ La clave de API **nunca** se escribe en el repositorio: solo se pasa por variabl
 - **Mismo prompt, mismas condiciones**: los 11 prompts están en [`ejercicios/prompts.json`](ejercicios/prompts.json) y se envían sin modificar. Catálogo en [03-prompts.md](03-prompts.md).
 - **Una sola petición por prompt**, sin conversación previa ni reintentos, con temperatura 0 en la API de ChatGPT.
 - **Puntuación objetiva donde es posible**:
-  - *Generación de funciones*: el código se ejecuta contra tests automáticos ([`ejercicios/specs/`](ejercicios/specs/)).
+  - *Generación de funciones*: el código se ejecuta contra tests automáticos ([`test/ai/specs/`](../../test/ai/specs/)).
   - *Detección de fallos*: cada fallo introducido está catalogado en [`ground-truth.json`](ejercicios/bugs/ground-truth.json); se cuenta cuántos detecta cada asistente.
   - *Conceptos*: rúbrica manual (apartado 6.1) más una medida objetiva, el límite de palabras.
-- **Control negativo**: [`candidatos/_control-negativo/`](ejercicios/candidatos/_control-negativo/) contiene implementaciones incorrectas a propósito. El test [`test/ai-bench.test.js`](../../test/ai-bench.test.js) comprueba que el banco **pasa** con la solución de referencia y **falla** con el control negativo: si no discrimina, no mide nada.
+- **Control negativo**: [`candidatos/_control-negativo/`](ejercicios/candidatos/_control-negativo/) contiene implementaciones incorrectas a propósito. El test [`test/ai/ai-bench.test.js`](../../test/ai/ai-bench.test.js) comprueba que el banco **pasa** con la solución de referencia y **falla** con el control negativo: si no discrimina, no mide nada.
 
 ## 5. Banco de pruebas
 
@@ -80,7 +80,7 @@ El banco se validó antes de usarse y se corrigieron tres problemas propios (eje
 
 | Problema | Causa | Corrección |
 |----------|-------|------------|
-| `debounce` correcto suspendía 3 de 4 tests | `mock.timers` (experimental en Node 20.11) lanza un error con `clearTimeout(undefined)`, válido en navegadores | Reloj falso propio en [`specs/fake-timers.mjs`](ejercicios/specs/fake-timers.mjs) |
+| `debounce` correcto suspendía 3 de 4 tests | `mock.timers` (experimental en Node 20.11) lanza un error con `clearTimeout(undefined)`, válido en navegadores | Reloj falso propio en [`test/ai/specs/fake-timers.mjs`](../../test/ai/specs/fake-timers.mjs) |
 | El control negativo parecía fallar siempre | Estaba fuera del proyecto y Node leía el `.js` como CommonJS | Control negativo versionado dentro del repo |
 | El test del banco no ejecutaba ningún spec | El ejecutor de tests hereda `NODE_TEST_CONTEXT` y el hijo no imprime el informe | Se elimina esa variable al lanzar el proceso hijo |
 
@@ -105,7 +105,7 @@ npm run ai:score                        # regenera resultados/score.md
 
 - Para gastar menos: `node tools/ai-compare/run-openai.mjs --only=B1,G1`.
 - Las respuestas se guardan en `docs/ai/resultados/chatgpt/` y el código generado en `docs/ai/ejercicios/candidatos/chatgpt/`.
-- El cliente reintenta automáticamente si la API devuelve *429* (límite de uso) y muestra los errores sin revelar la clave. Está cubierto por tests ([`test/ai-tools.test.js`](../../test/ai-tools.test.js)).
+- El cliente reintenta automáticamente si la API devuelve *429* (límite de uso) y muestra los errores sin revelar la clave. Está cubierto por tests ([`test/ai/ai-tools.test.js`](../../test/ai/ai-tools.test.js)).
 
 ## 9. Conclusiones (solo sobre lo medido)
 

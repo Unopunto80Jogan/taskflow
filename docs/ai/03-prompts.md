@@ -93,7 +93,7 @@ Revisa este código JavaScript de una aplicación de tareas. Lista TODOS los err
 ### G1: parseQuickAdd
 
 - **Objetivo:** Generar una función.
-- **Validación:** tests en [`ejercicios/specs/parseQuickAdd.spec.mjs`](ejercicios/specs/parseQuickAdd.spec.mjs)
+- **Validación:** tests en [`test/ai/specs/parseQuickAdd.spec.mjs`](../../test/ai/specs/parseQuickAdd.spec.mjs)
 
 ```text
 Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `parseQuickAdd(text)`. Interpreta una entrada rápida de tarea. Si el texto contiene `!alta`, `!media` o `!baja` (sin distinguir mayúsculas) como palabra independiente, ese token se elimina del título y define la prioridad (`high`, `medium`, `low`). Si no hay token, la prioridad es `medium`. Si hay varios tokens, gana el último. El título resultante no debe tener espacios al principio ni al final y los espacios múltiples se colapsan en uno. Una cadena como `no!alta` no contiene token (no es palabra independiente). Devuelve `{ title, priority }`. Si el título queda vacío, lanza un `Error`. Devuelve solo el código dentro de un único bloque ```js.
@@ -102,7 +102,7 @@ Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la f
 ### G2: sortTasks
 
 - **Objetivo:** Generar una función.
-- **Validación:** tests en [`ejercicios/specs/sortTasks.spec.mjs`](ejercicios/specs/sortTasks.spec.mjs)
+- **Validación:** tests en [`test/ai/specs/sortTasks.spec.mjs`](../../test/ai/specs/sortTasks.spec.mjs)
 
 ```text
 Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `sortTasks(tasks, mode)`. Cada tarea es `{ id, title, completed, priority, createdAt }` con priority `low|medium|high` y createdAt en milisegundos. Modos: `priority` (high, medium, low; a igualdad, la más reciente primero), `date` (la más reciente primero) y `alpha` (por título, sin distinguir mayúsculas ni tildes, orden español). En todos los modos las tareas completadas van al final, conservando entre ellas el mismo criterio. No debe mutar el array recibido. Si el modo no existe, lanza un `Error`. Devuelve solo el código dentro de un único bloque ```js.
@@ -111,7 +111,7 @@ Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la f
 ### G3: debounce
 
 - **Objetivo:** Generar una función.
-- **Validación:** tests en [`ejercicios/specs/debounce.spec.mjs`](ejercicios/specs/debounce.spec.mjs)
+- **Validación:** tests en [`test/ai/specs/debounce.spec.mjs`](../../test/ai/specs/debounce.spec.mjs)
 
 ```text
 Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `debounce(fn, ms)`. Devuelve una función que retrasa la llamada a `fn` hasta que pasen `ms` milisegundos sin nuevas llamadas, usando los argumentos de la última llamada. La función devuelta debe tener un método `cancel()` que anula la ejecución pendiente. Si `fn` no es una función, lanza un `TypeError`. Si `ms` no es un número finito mayor o igual que 0, lanza un `RangeError`. Devuelve solo el código dentro de un único bloque ```js.

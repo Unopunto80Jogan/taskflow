@@ -10,7 +10,7 @@ const MODULES = ["parseQuickAdd", "sortTasks", "debounce"];
 function runSpec(candidatesDir, moduleName) {
   // NODE_TEST_CONTEXT lo define el ejecutor de tests padre; si se hereda, el hijo no imprime el informe TAP.
   const { NODE_TEST_CONTEXT: _ignored, ...cleanEnv } = process.env;
-  const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", resolve(EX, `specs/${moduleName}.spec.mjs`)], {
+  const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", resolve(`test/ai/specs/${moduleName}.spec.mjs`)], {
     env: { ...cleanEnv, CANDIDATES: resolve(EX, candidatesDir), NODE_NO_WARNINGS: "1" },
     encoding: "utf8",
   });
