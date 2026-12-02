@@ -103,7 +103,7 @@ npm run serve        # http://localhost:3000
 | `npm run dev` | Rebuilds the CSS on every change |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript over the JSDoc types (`strict`) |
-| `npm test` | All tests (215) |
+| `npm test` | All tests (240) |
 | `npm run test:unit` · `npm run test:integration` | One layer only |
 | `npm run test:coverage` | Coverage of `public/js` |
 | `npm run quality:mutation` | Mutation testing: breaks the code 30 ways and requires the tests to fail |
@@ -183,9 +183,9 @@ $ npm run typecheck
 > tsc -p tsconfig.json                       (no output: 0 errors)
 
 $ npm test
-# tests 215
+# tests 240
 # suites 0
-# pass 215
+# pass 240
 # fail 0
 # cancelled 0
 # skipped 0

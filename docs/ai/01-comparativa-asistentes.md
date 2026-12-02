@@ -1,8 +1,8 @@
-# 01. Comparativa de asistentes: ChatGPT vs Claude
+# 01. Comparativa de asistentes: ChatGPT, Claude y Copilot
 
 ## 1. Objetivo
 
-Comparar dos asistentes de IA en tres tareas habituales de desarrollo, con un método que se pueda repetir y que no dependa de la opinión:
+Comparar tres asistentes de IA (ChatGPT, Claude y GitHub Copilot) en tres tareas habituales de desarrollo, con un método que se pueda repetir y que no dependa de la opinión:
 
 1. **Explicar conceptos técnicos** relacionados con TaskFlow.
 2. **Detectar errores** en código con fallos conocidos.
@@ -13,9 +13,10 @@ Comparar dos asistentes de IA en tres tareas habituales de desarrollo, con un m�
 | Asistente | Cómo se ejecutó | Estado |
 |-----------|-----------------|--------|
 | **Claude** | Claude (modelo `claude-sonnet-5-5`), 2 de diciembre de 2026 | Completado |
-| **ChatGPT** | API de OpenAI mediante `tools/ai-compare/run-openai.mjs` | **Pendiente**: requiere una clave de API (ver apartado 8) |
+| **ChatGPT** | Interfaz web de ChatGPT, copiando y pegando cada prompt en un chat nuevo (2 de diciembre de 2026). Modelo y versión: los que ofrecía la cuenta gratuita en ese momento, no registrados | Completado |
+| **GitHub Copilot** | Chat de Copilot del editor, con los mismos 12 prompts; cada prompt se ejecutó de forma aislada (2 de diciembre de 2026). Plan: **Copilot Pro**. Modelo concreto no registrado | Completado |
 
-> Mientras la columna de ChatGPT esté pendiente **no se extrae ninguna conclusión comparativa**. Las únicas conclusiones de este documento son sobre lo medido.
+> La vía programática (API de OpenAI con `tools/ai-compare/run-openai.mjs`) **no se pudo usar**: las tres claves probadas respondieron *429: no credits remaining* (cuentas de API sin saldo). Se usó la interfaz web. Las conclusiones de este documento son solo sobre lo medido y con las limitaciones del apartado 7.
 
 ## 3. Configuración de las cuentas
 
@@ -29,7 +30,7 @@ La clave de API **nunca** se escribe en el repositorio: solo se pasa por variabl
 ## 4. Metodología
 
 - **Mismo prompt, mismas condiciones**: los 12 prompts están en [`ejercicios/prompts.json`](ejercicios/prompts.json) y se envían sin modificar. Catálogo en [03-prompts.md](03-prompts.md).
-- **Una sola petición por prompt**, sin conversación previa ni reintentos, con temperatura 0 en la API de ChatGPT.
+- **Una sola petición por prompt**, sin conversación previa ni reintentos. Con la interfaz web **no se controla la temperatura** (el diseño original preveía temperatura 0 en la API), de modo que repetir el experimento puede dar respuestas distintas.
 - **Puntuación objetiva donde es posible**:
   - *Generación de funciones*: el código se ejecuta contra tests automáticos ([`test/ai/specs/`](../../test/ai/specs/)).
   - *Detección de fallos*: cada fallo introducido está catalogado en [`ground-truth.json`](ejercicios/bugs/ground-truth.json); se cuenta cuántos detecta cada asistente.
@@ -57,11 +58,23 @@ La clave de API **nunca** se escribe en el repositorio: solo se pasa por variabl
 
 Salida de `npm run ai:score` ([`resultados/score.md`](resultados/score.md)):
 
-| Medida | Claude | ChatGPT |
-|--------|--------|---------|
-| Generación: tests superados | **32 / 32** | pendiente |
-| Detección: fallos detectados | **9 / 9** | pendiente |
-| Conceptos: respuestas dentro de 200 palabras | **4 / 4** (118, 137, 143 y 102 palabras sin contar código) | pendiente |
+| Medida | Claude | ChatGPT (web) | Copilot |
+|--------|--------|---------|---------|
+| Generación: tests superados | **32 / 32** | **32 / 32** | **32 / 32** |
+| Detección: fallos detectados (pre-puntuación automática) | **9 / 9** | **9 / 9** | **9 / 9** |
+| Conceptos: respuestas dentro de 200 palabras (sin contar código) | **4 / 4** (118, 137, 143, 102) | **4 / 4** (126, 173, 127, 141) | **4 / 4** (92, 143, 74, 123) |
+
+**Los tres empatan en todas las medidas objetivas.** Con este banco no se puede decir que uno sea mejor que otro. Las diferencias que sí se observan al leer las respuestas son de **estilo y decisiones de diseño**, no de acierto:
+
+| Aspecto | ChatGPT | Copilot | Claude |
+|---------|---------|---------|--------|
+| Entrada inválida (por ejemplo, `tasks` no es un array) | Devuelve `0` o `[]` en silencio (B1) | Lanza `TypeError` (B1, B2, B3) | No valida el tipo de entrada: corrige solo los fallos señalados (B1 a B4) |
+| `localStorage` con JSON corrupto (B3) | Lo captura con `try...catch` y devuelve `[]`; el fallo queda oculto | Lanza un error explícito con `cause` | Como ChatGPT: `try...catch` y devuelve `[]` |
+| Título vacío en `addTask` (B3) | Lo valida con `trim()` | **No lo valida** | **No lo valida** |
+| Formato de las respuestas | Más largas: tablas, resúmenes y conclusiones | Más breves y directas | Muy breve: lista los fallos y da el código corregido |
+| Estilo en el código generado (G) | Validación extra de tipos y comentarios | Compacto; en `sortTasks` desempata por índice para que el orden sea estable | Mínimo: `sortTasks` en una sola expresión sobre una copia |
+
+Ninguna de estas diferencias cambia la nota objetiva. Que un asistente lance un error y otro devuelva un valor por defecto es una **decisión de diseño**: el error explícito es más honesto y el valor por defecto es más tolerante; cuál conviene depende del contexto.
 
 ### 6.1 Rúbrica de conceptos (para puntuar manualmente, 0 a 2 por criterio)
 
@@ -72,7 +85,7 @@ Salida de `npm run ai:score` ([`resultados/score.md`](resultados/score.md)):
 | Limitación o matiz | No lo menciona | Genérico | Concreto y relevante |
 | Cumple el formato | Excede el límite | — | Dentro del límite |
 
-Las respuestas de Claude están en [`resultados/claude/`](resultados/claude/). La puntuación de la rúbrica está en [`resultados/rubrica-autor.md`](resultados/rubrica-autor.md).
+Las respuestas están en [`resultados/claude/`](resultados/claude/), [`resultados/chatgpt/`](resultados/chatgpt/) y [`resultados/copilot/`](resultados/copilot/). En el documento original de Copilot los textos de C3 y C4 venían intercambiados respecto a este banco (su «C3» trataba de XSS y su «C4» de inmutabilidad); se archivaron según su contenido y queda anotado en la cabecera de cada archivo. La puntuación de la rúbrica está en [`resultados/rubrica-autor.md`](resultados/rubrica-autor.md).
 
 ### 6.2 Incidentes durante la preparación del banco
 
@@ -86,14 +99,17 @@ El banco se validó antes de usarse y se corrigieron tres problemas propios (eje
 
 ## 7. Sesgos y limitaciones
 
-- **La columna de Claude no es a ciegas**: el asistente conocía los tests y la solución de referencia cuando respondió. Es una fuente de sesgo favorable y el 19/19 y 9/9 deben leerse con cautela. Para repetirlo a ciegas basta con pegar los prompts de `prompts.json` en una conversación nueva de claude.ai.
+- **La columna de Claude no es a ciegas**: el asistente conocía los tests y la solución de referencia cuando respondió. Es una fuente de sesgo favorable y el 32/32 y 9/9 de Claude deben leerse con cautela. Para repetirlo a ciegas basta con pegar los prompts de `prompts.json` en una conversación nueva de claude.ai. ChatGPT y Copilot sí se ejecutaron sin conocer los tests, pero los tests (y los fallos catalogados) tampoco los escribió un tercero independiente.
+- **Sin control de versión ni temperatura**: ChatGPT y Copilot se usaron por su interfaz y no se registró el modelo exacto ni la temperatura. Es un dato que falta, no uno que se haya omitido a propósito.
+- **Un solo intento por asistente y prompt**: no se mide la variabilidad entre ejecuciones.
+- **Efecto techo**: los tres obtienen la nota máxima, así que el banco **no discrimina** entre ellos. Para distinguirlos harían falta problemas más difíciles.
 - **Pre-puntuación de fallos con expresiones regulares**: es indulgente (por ejemplo, la palabra "undefined" puede aparecer sin explicar el fallo). Cada resultado debe confirmarse leyendo la respuesta.
 - **Muestra pequeña**: 12 prompts y una ejecución por asistente. No permite hablar de diferencias estadísticas.
 - **Dependencia del modelo y la fecha**: los resultados corresponden a una versión concreta de cada asistente.
 
-## 8. Cómo completar la columna de ChatGPT
+## 8. Cómo repetirlo con la API de ChatGPT (opcional, no ejecutado)
 
-En PowerShell, desde la raíz del repositorio. La clave solo vive en esa sesión de terminal:
+Esta vía no se pudo usar por falta de saldo en las cuentas de API (ver apartado 2). Queda documentada para quien disponga de crédito. En PowerShell, desde la raíz del repositorio. La clave solo vive en esa sesión de terminal:
 
 ```powershell
 $env:OPENAI_API_KEY = "sk-..."          # tu clave de OpenAI
@@ -109,7 +125,7 @@ npm run ai:score                        # regenera resultados/score.md
 
 ## 9. Conclusiones (solo sobre lo medido)
 
-1. Para **generar funciones**, un banco de tests automáticos es la forma más fiable de comparar: elimina la opinión. Claude supera los 19 tests, pero con el sesgo indicado en el apartado 7.
-2. Para **detectar errores**, la comparación objetiva exige conocer de antemano los fallos (`ground-truth.json`); sin eso solo se mide "parece convincente".
-3. Para **explicar conceptos** no existe una medida puramente objetiva; se necesita rúbrica y evaluador distinto del asistente.
-4. **La comparación ChatGPT vs Claude queda abierta** hasta completar la ejecución del apartado 8.
+1. Para **generar funciones**, un banco de tests automáticos es la forma más fiable de comparar: elimina la opinión. Los tres asistentes superan los 32 tests; **no hay diferencia medible**.
+2. Para **detectar errores**, la comparación objetiva exige conocer de antemano los fallos (`ground-truth.json`); sin eso solo se mide "parece convincente". Los tres detectan los 9, y las diferencias están en las mejoras adicionales que proponen, no en el acierto.
+3. Para **explicar conceptos** no existe una medida puramente objetiva; se necesita rúbrica y evaluador distinto del asistente. Se puntúa con la rúbrica del apartado 6.1 (pendiente).
+4. **Lo que sí distingue a los asistentes es el estilo** (validación estricta frente a tolerante, brevedad frente a explicación extensa), y eso es una preferencia, no un resultado. Para elegir uno conviene atender al tipo de tarea: más explicación si se está aprendiendo, más concisión si se revisa código a diario.

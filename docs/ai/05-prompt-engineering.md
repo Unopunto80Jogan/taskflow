@@ -9,9 +9,9 @@ Definir roles y usar *few-shot prompting*, resolver un problema complejo compara
 | Apartado | Estado |
 |----------|--------|
 | Técnicas, plantillas y ejecutor del experimento de prompts (testeado) | Completado |
-| Resultados del experimento de prompts con ChatGPT (3 variantes × 4 tareas) | **Pendiente**: requiere una clave de API |
-| Problema complejo con IA (`createHistory`) | Completado: 13/13 tests |
-| Problema complejo **sin IA** | **Pendiente**: se resuelve con cronómetro |
+| Resultados del experimento de prompts con ChatGPT (3 variantes × 4 tareas) | Completado por la interfaz web (la API no estaba disponible): **empate 32/32** en las tres variantes |
+| Problema complejo con IA (`createHistory`) | Completado: 13/13 tests con los tres asistentes |
+| Problema complejo **sin IA** | **12/13** en 25 minutos |
 | Ampliación de TaskFlow (filtro por prioridad, búsqueda, edición) | Completado y verificado |
 
 ## 3. Experimento con IA vs sin IA
@@ -34,14 +34,21 @@ Instrucciones detalladas para la parte manual: [`candidatos/manual/README.md`](e
 
 ### 3.3 Resultados
 
-| Medida | Con IA (Claude) | Con IA (ChatGPT) | Sin IA |
-|--------|-----------------|------------------|----------------|
-| Tests superados | **13 / 13** | pendiente | pendiente |
-| ¿A la primera? | Sí (una sola ejecución de los tests) | pendiente | pendiente |
-| Tiempo | **No medido** | pendiente | pendiente |
-| Control negativo (referencia) | 7 / 13 con una implementación incorrecta a propósito | | |
+| Medida | Con IA (Claude) | Con IA (ChatGPT web) | Con IA (Copilot) | Sin IA |
+|--------|-----------------|------------------|------------------|----------------|
+| Tests superados | **13 / 13** | **13 / 13** | **13 / 13** | **12 / 13** |
+| ¿A la primera? | Sí (una sola ejecución de los tests) | Sí (una sola respuesta, sin iterar) | Sí (una sola respuesta, sin iterar) | No se anotó el resultado de la primera ejecución; no llegó a 13/13 |
+| Ejecuciones de los tests | 1 | 1 | 1 | Al menos 30 (cifra aproximada) |
+| Tiempo | **No medido** | **No medido** | **No medido** | **25 minutos** |
+| Control negativo (referencia) | 7 / 13 con una implementación incorrecta a propósito | | | |
 
-> **Limitaciones**: la solución de Claude se obtuvo conociendo los tests, así que no es a ciegas y no se midió el tiempo. Se muestra para completar el experimento, no como prueba de superioridad. El resultado válido de la comparación es el de la columna manual frente a ChatGPT, cuando existan.
+**El test que falla en la solución manual**: `createHistory("a", { limit: 0 })` debe lanzar `RangeError`. El código manual usa `options.limit || 50`, y como `0` es un valor «falsy» se sustituye por `50` en silencio. El operador `??` (que solo sustituye `null` y `undefined`) lo habría evitado. Los tres asistentes evitaron el problema (`??`, comparación con `undefined` o valor por defecto del parámetro, que solo actúa con `undefined`). El resto de la lógica (índice, descarte de la rama de rehacer, límite de pasos) es correcta y pasa los 12 casos restantes.
+
+**Cómo se resolvió**: la lógica se resolvió paso a paso, buscando las equivalencias de sintaxis de JavaScript que faltaban. Hubo dudas en todos los pasos y los tests se ejecutaron unas 30 veces.
+
+> **Limitaciones**: (1) una sola persona y un solo problema: **no permite generalizar**. (2) La comparación no es entre iguales: la solución manual se resuelve sin ayuda y con la sintaxis de JavaScript aún en aprendizaje, así que el 12/13 y los 25 minutos miden también ese contexto y no solo el problema. (3) El tiempo de los asistentes no se midió, aunque la respuesta tarda segundos. (4) La solución de Claude se obtuvo conociendo los tests, así que no es a ciegas. (5) El número de ejecuciones de la solución manual es aproximado.
+>
+> **Lectura honesta**: con IA se obtuvo 13/13 sin iteraciones y en segundos; sin IA, 12/13 tras 25 minutos y unas 30 ejecuciones. La diferencia de velocidad es muy grande, pero el valor del ejercicio manual está en lo que enseña: el fallo de `|| 50` es típico de quien no tiene presentes las particularidades de JavaScript (los valores «falsy»), y detectarlo exige **conocer el lenguaje**. En este experimento los asistentes no lo cometieron, pero con una sola ejecución cada uno no se puede afirmar que nunca lo hagan. La IA acelera, pero quien revisa debe poder reconocer esa clase de errores.
 
 ### 3.4 Rúbrica de calidad (más allá de los tests)
 
@@ -135,7 +142,22 @@ node tools/ai-compare/run-experiment.mjs --only=G1,G4     # 3 variantes x 2 tare
 npm run ai:score                                           # puntúa chatgpt-zero-shot, chatgpt-rol y chatgpt-few-shot
 ```
 
-**Resultados: pendientes** de ejecutar con una clave de API. Cuando existan, se copiará aquí la tabla de `resultados/score.md` y se comentará si el rol o los ejemplos mejoraron la nota. No se anticipa ninguna conclusión: con una muestra tan pequeña (4 tareas) una diferencia de uno o dos tests no es significativa.
+**Resultados** (ChatGPT por la interfaz web, un chat nuevo por prompt; los prompts de las variantes `rol` y `few-shot` se generaron con `npm run ai:experiment:dry`, y la variante `zero-shot` es la misma que la del banco principal):
+
+| Variante | parseQuickAdd | sortTasks | debounce | history | Total |
+|----------|---------------|-----------|----------|---------|-------|
+| zero-shot | 8/8 | 7/7 | 4/4 | 13/13 | **32/32** |
+| rol | 8/8 | 7/7 | 4/4 | 13/13 | **32/32** |
+| few-shot | 8/8 | 7/7 | 4/4 | 13/13 | **32/32** |
+
+**Conclusión: empate. En estas cuatro tareas, ni el rol ni los ejemplos mejoraron la nota.** Era previsible: el enunciado base ya es muy preciso (nombres, tipos de error, casos límite) y deja poco margen de mejora, y la nota máxima ya se alcanzaba sin ayuda (efecto techo). Con una muestra de 4 tareas y una sola ejecución por variante no se puede afirmar que el rol o los ejemplos no sirvan: solo que **aquí no hicieron falta**.
+
+Sí se observaron diferencias en el código, aunque todas pasaron los tests:
+
+- Con **rol**, ChatGPT cambió de estrategia en `parseQuickAdd`: comprobaba los caracteres vecinos con `\p{L}` en lugar de usar una expresión regular con `(?=\s|$)`.
+- Con **rol** y con **few-shot**, `push` de `createHistory` devolvió `undefined`, mientras que en `zero-shot` devolvía el estado actual. El enunciado no especifica el valor de retorno de `push`, de ahí que ambas opciones pasen.
+
+Esas diferencias no afectan a la nota porque el banco no comprueba esos detalles. Para que el experimento fuera concluyente harían falta tareas más ambiguas, varias ejecuciones por variante (la interfaz web no permite fijar la temperatura) y un evaluador independiente.
 
 ## 5. Ampliación de TaskFlow: filtros, búsqueda y edición
 
