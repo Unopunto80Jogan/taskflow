@@ -26,7 +26,7 @@ Documentación de la Fase 2: integración de herramientas de inteligencia artifi
 |------|-----------|--------|
 | 1 | Estructura de docs/ai | Completado |
 | 2 | 01-comparativa-asistentes y 03-prompts | Banco de pruebas y columna de Claude completados. **Columna de ChatGPT pendiente** (requiere una clave de API) |
-| 3 | 02-flujo-cursor | Pendiente |
+| 3 | 02-flujo-cursor | Guía, reglas de proyecto y laboratorios preparados. **Uso real de Cursor y evidencias pendientes** |
 | 4 | 04-refactorizacion-y-mcp | Pendiente |
 | 5 | 05-prompt-engineering y 06-reflexion | Pendiente |
 
