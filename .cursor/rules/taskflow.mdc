@@ -1,0 +1,30 @@
+---
+description: Convenciones y comandos de verificación del proyecto TaskFlow
+alwaysApply: true
+---
+
+# TaskFlow: reglas del proyecto
+
+## Qué es
+Aplicación de tareas en JavaScript ES2022 (módulos), HTML y Tailwind CSS 3. Sin framework ni backend. Persistencia en LocalStorage. Despliegue estático en Vercel.
+
+## Arquitectura (respetar las capas)
+- `public/js/tasks.js`: lógica pura. Sin DOM ni LocalStorage. Funciones que **no mutan** sus argumentos.
+- `public/js/storage.js`: único módulo que usa `localStorage`.
+- `public/js/app.js`: estado, renderizado y eventos.
+- `public/index.html` y `src/input.css`: estructura y estilos (Tailwind).
+
+## Reglas de código
+- Insertar texto de usuario con `textContent`; **nunca** con `innerHTML`.
+- Clases de Tailwind escritas completas en el código (no concatenadas), para que el compilador las detecte.
+- No introducir dependencias de runtime. Las de desarrollo requieren justificación.
+- Todo cambio de lógica lleva test (`node:test`, carpeta `test/`).
+
+## Verificación antes de dar un cambio por bueno
+1. `npm test`
+2. `npm run build`
+
+## Git
+- Commits en español con Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
+- Una idea por commit. Sin líneas de coautoría ni atribuciones automáticas en los mensajes.
+- No subir claves, tokens ni el archivo `.env`.

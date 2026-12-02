@@ -6,3 +6,5 @@ Thumbs.db
 *.log
 docs/*
 !docs/ai/
+.env
+.env.*
