@@ -52,8 +52,34 @@
               <button type="button" data-filter="completed" class="filter-btn">Completadas</button>
             </nav>
           </div>
+
+          <!-- Búsqueda y filtro por prioridad: se combinan con el filtro de estado -->
+          <div class="mb-3 flex flex-col gap-3 md:flex-row md:items-end" role="search" aria-label="Buscar y filtrar tareas">
+            <div class="flex flex-1 flex-col gap-1">
+              <label for="search-input" class="text-sm font-semibold">Buscar</label>
+              <input id="search-input" type="search" maxlength="120" placeholder="Buscar por texto…" autocomplete="off"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-slate-400 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="filter-priority" class="text-sm font-semibold">Prioridad</label>
+              <select id="filter-priority"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-2 hover:border-slate-400 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30">
+                <option value="all" selected>Todas</option>
+                <option value="high">Alta</option>
+                <option value="medium">Media</option>
+                <option value="low">Baja</option>
+              </select>
+            </div>
+            <button id="clear-filters" type="button" hidden
+              class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
+              Limpiar filtros
+            </button>
+          </div>
+          <!-- aria-live: se anuncia cuántas tareas se muestran al cambiar los filtros -->
+          <p id="results-count" class="mb-3 text-sm text-slate-500" aria-live="polite"></p>
+
           <ul id="task-list" class="flex flex-col gap-2" aria-label="Lista de tareas"></ul>
-          <p id="empty-state" class="p-4 text-center text-slate-500" hidden>No hay tareas que mostrar.</p>
+          <p id="empty-state" class="p-4 text-center text-slate-500" hidden></p>
         </section>
       </main>
 
@@ -86,9 +112,45 @@
         <span class="task-title flex-1 break-words"></span>
         <span class="task-priority text-xs font-bold uppercase"></span>
         <button type="button"
+          class="task-edit rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
+          Editar
+        </button>
+        <button type="button"
           class="task-delete rounded-lg border border-red-600 px-2 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-700 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300">
           Eliminar
         </button>
+      </li>
+    </template>
+
+    <!-- Plantilla de la fila en edición. Los labels envuelven al campo: así no hace falta repetir ids -->
+    <template id="task-edit-template">
+      <li class="task-editing rounded-lg border border-primary bg-indigo-50 p-3">
+        <form class="task-edit-form flex flex-col gap-3 md:flex-row md:items-start" novalidate>
+          <label class="flex flex-1 flex-col gap-1 text-sm font-semibold">
+            Descripción
+            <input class="edit-title rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+              type="text" maxlength="120" required autocomplete="off" />
+            <span class="edit-error text-sm font-normal text-red-600" role="alert" hidden></span>
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold">
+            Prioridad
+            <select class="edit-priority rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30">
+              <option value="low">Baja</option>
+              <option value="medium">Media</option>
+              <option value="high">Alta</option>
+            </select>
+          </label>
+          <div class="flex gap-2 md:self-end">
+            <button type="submit"
+              class="edit-save rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
+              Guardar
+            </button>
+            <button type="button"
+              class="edit-cancel rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
+              Cancelar
+            </button>
+          </div>
+        </form>
       </li>
     </template>
 

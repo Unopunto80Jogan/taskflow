@@ -14,11 +14,14 @@ import { createView } from "./ui/view.js";
 export function initApp({ document: doc = globalThis.document, storage = createStorage(), deps } = {}) {
   const store = createStore({ storage, deps });
   const view = createView(doc);
-  const { form, list, clearButton, filterButtons } = view.elements;
+  const { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton } = view.elements;
 
   // El estado manda: cada cambio vuelve a dibujar la pantalla.
   store.subscribe(view.render);
   view.render(store.getState());
+
+  /** Id de la fila (<li>) a la que pertenece un elemento, o undefined. */
+  const rowId = (/** @type {Element | null} */ element) => element?.closest("li")?.dataset.id;
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -33,27 +36,78 @@ export function initApp({ document: doc = globalThis.document, storage = createS
     }
   });
 
-  // Delegación de eventos: un único listener atiende a todas las tareas, también a las futuras.
+  // Delegación de eventos: un único listener por tipo atiende a todas las tareas, también a las futuras.
   list.addEventListener("change", (event) => {
     const target = /** @type {HTMLElement} */ (event.target);
     if (!target.matches(".task-check")) return;
-    const id = target.closest("li")?.dataset.id;
+    const id = rowId(target);
     if (!id) return;
     store.toggleTask(id);
     view.focusTask(id, ".task-check"); // la lista se redibuja: devolvemos el foco para no perder el sitio con el teclado
   });
 
   list.addEventListener("click", (event) => {
-    const button = /** @type {HTMLElement} */ (event.target).closest(".task-delete");
-    const id = button?.closest("li")?.dataset.id;
+    const target = /** @type {HTMLElement} */ (event.target);
+
+    const editButton = target.closest(".task-edit");
+    if (editButton) {
+      const id = rowId(editButton);
+      if (!id) return;
+      store.startEdit(id);
+      view.focusEditTitle();
+      return;
+    }
+
+    if (target.closest(".edit-cancel")) {
+      const id = rowId(target);
+      store.cancelEdit();
+      if (id) view.focusTask(id, ".task-edit");
+      return;
+    }
+
+    const deleteButton = target.closest(".task-delete");
+    const id = rowId(deleteButton);
     if (!id) return;
     store.removeTask(id);
     view.focusAfterRemove();
   });
 
+  // El evento submit del editor sube hasta la lista (burbujea), así que también se delega.
+  list.addEventListener("submit", (event) => {
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (!target.matches(".task-edit-form")) return;
+    event.preventDefault();
+    const edit = view.readEditForm();
+    if (!edit) return;
+    try {
+      store.saveEdit(edit.id, { title: edit.title, priority: edit.priority });
+      view.focusTask(edit.id, ".task-edit");
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      view.showEditError(error.message);
+    }
+  });
+
+  // Escape cancela la edición (atajo de teclado habitual).
+  list.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (!target.closest(".task-edit-form")) return;
+    const id = rowId(target);
+    store.cancelEdit();
+    if (id) view.focusTask(id, ".task-edit");
+  });
+
   for (const button of filterButtons) {
     button.addEventListener("click", () => store.setStatus(button.dataset.filter));
   }
+
+  searchInput.addEventListener("input", () => store.setQuery(searchInput.value));
+  priorityFilter.addEventListener("change", () => store.setPriorityFilter(priorityFilter.value));
+  clearFiltersButton.addEventListener("click", () => {
+    store.clearFilters();
+    view.focusSearch();
+  });
 
   clearButton.addEventListener("click", () => store.clearCompleted());
 

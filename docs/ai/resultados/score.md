@@ -1,6 +1,6 @@
 # Puntuación objetiva
 
-> Generado por `tools/ai-compare/score.mjs` el 2026-12-02.
+> Generado por `tools/ai-compare/score.mjs` el 2026-12-02. "sin entrega" significa que ese participante no ha aportado esa solución (no es lo mismo que 0 tests superados).
 
 ## Generación de funciones (tests automáticos)
 
@@ -9,7 +9,8 @@
 | parseQuickAdd | 8/8 |
 | sortTasks | 7/7 |
 | debounce | 4/4 |
-| **Total** | **19/19** |
+| history | 13/13 |
+| **Total** | **32/32** (4 de 4 funciones) |
 
 ## Detección de fallos (pre-puntuación automática, confirmar manualmente)
 

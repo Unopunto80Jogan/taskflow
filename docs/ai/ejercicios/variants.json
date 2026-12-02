@@ -1,0 +1,30 @@
+{
+  "_nota": "Variantes de prompt del experimento de ingeniería de prompts. Los ejemplos few-shot NO son casos de los tests de evaluación: describen el comportamiento sin revelar la especificación completa.",
+  "system": "Eres un ingeniero de software senior especializado en JavaScript moderno (ES2022). Escribes funciones pequeñas, puras y sin dependencias, validas los parámetros, no mutas los argumentos y cubres los casos límite. Respondes únicamente con lo que se te pide, sin explicaciones.",
+  "variants": [
+    { "id": "zero-shot", "descripcion": "Solo la tarea. Sin rol ni ejemplos.", "useSystem": false, "fewShot": false },
+    { "id": "rol", "descripcion": "Rol de ingeniero senior y criterios de calidad en el mensaje de sistema.", "useSystem": true, "fewShot": false },
+    { "id": "few-shot", "descripcion": "Rol + ejemplos de entrada y salida (few-shot).", "useSystem": true, "fewShot": true }
+  ],
+  "ejemplos": {
+    "G1": [
+      { "entrada": "parseQuickAdd(\"Pagar luz !baja\")", "salida": "{ title: \"Pagar luz\", priority: \"low\" }" },
+      { "entrada": "parseQuickAdd(\"  llamar   a Ana \")", "salida": "{ title: \"llamar a Ana\", priority: \"medium\" }" },
+      { "entrada": "parseQuickAdd(\"cita!media\")", "salida": "{ title: \"cita!media\", priority: \"medium\" }" }
+    ],
+    "G2": [
+      { "entrada": "sortTasks([{id:\"1\",title:\"b\",completed:true,priority:\"high\",createdAt:5},{id:\"2\",title:\"a\",completed:false,priority:\"low\",createdAt:1}], \"date\").map(t => t.id)", "salida": "[\"2\", \"1\"]" },
+      { "entrada": "sortTasks([], \"alpha\")", "salida": "[]" },
+      { "entrada": "sortTasks([], \"inventado\")", "salida": "lanza un Error" }
+    ],
+    "G3": [
+      { "entrada": "const d = debounce(console.log, 100); d(\"a\"); d(\"b\"); // y pasan 100 ms", "salida": "imprime \"b\" una sola vez" },
+      { "entrada": "debounce(\"no soy una función\", 10)", "salida": "lanza un TypeError" }
+    ],
+    "G4": [
+      { "entrada": "const h = createHistory(\"a\"); h.push(\"b\"); h.undo();", "salida": "h.current() === \"a\" y h.canRedo() === true" },
+      { "entrada": "const h = createHistory(0, { limit: 2 }); h.push(1); h.push(2); h.push(3);", "salida": "solo se pueden deshacer 2 pasos (de 3 a 1)" },
+      { "entrada": "createHistory(\"a\", { limit: 0 })", "salida": "lanza un RangeError" }
+    ]
+  }
+}

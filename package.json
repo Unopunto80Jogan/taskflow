@@ -21,7 +21,9 @@
     "test:coverage": "node tools/quality/run-tests.mjs --coverage test/unit test/integration",
     "quality:mutation": "node tools/quality/mutation-smoke.mjs",
     "mcp:verify": "node tools/mcp/verify-filesystem.mjs",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "ai:experiment": "node tools/ai-compare/run-experiment.mjs",
+    "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

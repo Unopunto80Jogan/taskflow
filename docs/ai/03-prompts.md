@@ -19,6 +19,7 @@ Cada prompt se registra con **objetivo**, **texto exacto**, **herramientas** y *
 | G1 | Generar una función | parseQuickAdd | [respuesta](ejercicios/candidatos/claude/parseQuickAdd.js) | pendiente |
 | G2 | Generar una función | sortTasks | [respuesta](ejercicios/candidatos/claude/sortTasks.js) | pendiente |
 | G3 | Generar una función | debounce | [respuesta](ejercicios/candidatos/claude/debounce.js) | pendiente |
+| G4 | Generar una función | createHistory (experimento con y sin IA) | [respuesta](ejercicios/candidatos/claude/history.js) | pendiente |
 
 ## Texto exacto de cada prompt
 
@@ -117,6 +118,15 @@ Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la f
 Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `debounce(fn, ms)`. Devuelve una función que retrasa la llamada a `fn` hasta que pasen `ms` milisegundos sin nuevas llamadas, usando los argumentos de la última llamada. La función devuelta debe tener un método `cancel()` que anula la ejecución pendiente. Si `fn` no es una función, lanza un `TypeError`. Si `ms` no es un número finito mayor o igual que 0, lanza un `RangeError`. Devuelve solo el código dentro de un único bloque ```js.
 ```
 
-## Prompts de los pasos siguientes
+### G4: createHistory (experimento con y sin IA)
 
-_Se añaden en los pasos 3 a 5 (Cursor, refactorización y prompt engineering)._
+- **Objetivo:** Generar una función. Es además el problema del [experimento con y sin IA](05-prompt-engineering.md#3-experimento-con-ia-vs-sin-ia).
+- **Validación:** tests en [`test/ai/specs/history.spec.mjs`](../../test/ai/specs/history.spec.mjs)
+
+```text
+Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `createHistory(initial, options)`, un historial con deshacer y rehacer. `initial` es el estado inicial (cualquier valor). `options.limit` es el máximo de pasos que se pueden deshacer: entero mayor o igual que 1, por defecto 50; si no cumple, lanza un `RangeError`. Devuelve un objeto con: `current()` (estado actual), `push(state)` (registra un estado nuevo como actual; si es idéntico por `===` al actual se ignora; descarta todo lo que se pudiera rehacer; si se supera el límite se descarta el estado más antiguo), `undo()` (vuelve al estado anterior y lo devuelve; si no hay nada que deshacer no cambia nada y devuelve el actual), `redo()` (rehace el último estado deshecho y lo devuelve; si no hay nada que rehacer devuelve el actual), `canUndo()` y `canRedo()` (booleanos). Cada llamada a `createHistory` crea una instancia independiente. Devuelve solo el código dentro de un único bloque ```js.
+```
+
+## Prompts de ingeniería de prompts (paso 5)
+
+Las plantillas con rol y *few-shot* y su uso están en [05-prompt-engineering.md](05-prompt-engineering.md).

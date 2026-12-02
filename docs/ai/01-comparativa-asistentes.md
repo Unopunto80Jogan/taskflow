@@ -28,7 +28,7 @@ La clave de API **nunca** se escribe en el repositorio: solo se pasa por variabl
 
 ## 4. Metodología
 
-- **Mismo prompt, mismas condiciones**: los 11 prompts están en [`ejercicios/prompts.json`](ejercicios/prompts.json) y se envían sin modificar. Catálogo en [03-prompts.md](03-prompts.md).
+- **Mismo prompt, mismas condiciones**: los 12 prompts están en [`ejercicios/prompts.json`](ejercicios/prompts.json) y se envían sin modificar. Catálogo en [03-prompts.md](03-prompts.md).
 - **Una sola petición por prompt**, sin conversación previa ni reintentos, con temperatura 0 en la API de ChatGPT.
 - **Puntuación objetiva donde es posible**:
   - *Generación de funciones*: el código se ejecuta contra tests automáticos ([`test/ai/specs/`](../../test/ai/specs/)).
@@ -42,7 +42,7 @@ La clave de API **nunca** se escribe en el repositorio: solo se pasa por variabl
 |------|-----|----------|
 | Conceptos | C1 a C4 | Delegación de eventos, LocalStorage/cookies/IndexedDB, XSS con innerHTML, inmutabilidad |
 | Fallos conocidos | B1 a B4 | 4 fragmentos con **9 fallos** en total |
-| Generación | G1 a G3 | `parseQuickAdd`, `sortTasks`, `debounce` (19 tests) |
+| Generación | G1 a G4 | `parseQuickAdd`, `sortTasks`, `debounce`, `history` (32 tests) |
 
 ### Los 9 fallos introducidos
 
@@ -59,7 +59,7 @@ Salida de `npm run ai:score` ([`resultados/score.md`](resultados/score.md)):
 
 | Medida | Claude | ChatGPT |
 |--------|--------|---------|
-| Generación: tests superados | **19 / 19** | pendiente |
+| Generación: tests superados | **32 / 32** | pendiente |
 | Detección: fallos detectados | **9 / 9** | pendiente |
 | Conceptos: respuestas dentro de 200 palabras | **4 / 4** (118, 137, 143 y 102 palabras sin contar código) | pendiente |
 
@@ -88,7 +88,7 @@ El banco se validó antes de usarse y se corrigieron tres problemas propios (eje
 
 - **La columna de Claude no es a ciegas**: el asistente conocía los tests y la solución de referencia cuando respondió. Es una fuente de sesgo favorable y el 19/19 y 9/9 deben leerse con cautela. Para repetirlo a ciegas basta con pegar los prompts de `prompts.json` en una conversación nueva de claude.ai.
 - **Pre-puntuación de fallos con expresiones regulares**: es indulgente (por ejemplo, la palabra "undefined" puede aparecer sin explicar el fallo). Cada resultado debe confirmarse leyendo la respuesta.
-- **Muestra pequeña**: 11 prompts y una ejecución por asistente. No permite hablar de diferencias estadísticas.
+- **Muestra pequeña**: 12 prompts y una ejecución por asistente. No permite hablar de diferencias estadísticas.
 - **Dependencia del modelo y la fecha**: los resultados corresponden a una versión concreta de cada asistente.
 
 ## 8. Cómo completar la columna de ChatGPT
@@ -99,7 +99,7 @@ En PowerShell, desde la raíz del repositorio. La clave solo vive en esa sesión
 $env:OPENAI_API_KEY = "sk-..."          # tu clave de OpenAI
 $env:OPENAI_MODEL = "gpt-4o-mini"       # opcional: cualquier modelo al que tu clave tenga acceso
 npm run ai:dry                          # comprueba los prompts SIN llamar a la API (gratis)
-npm run ai:run                          # ejecuta los 11 prompts (consume cuota)
+npm run ai:run                          # ejecuta los 12 prompts (consume cuota)
 npm run ai:score                        # regenera resultados/score.md
 ```
 
