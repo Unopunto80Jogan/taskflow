@@ -96,6 +96,20 @@ test("SEGURIDAD: no se exponen archivos de configuración ni secretos", async ()
   assert.deepEqual(exposed, [], `archivos que no deberían ser públicos pero responden 200: ${exposed.join(", ")}`);
 });
 
+test("SEGURIDAD: se envían las cabeceras de seguridad (CSP estricta, nosniff, anti-iframe...)", () => {
+  const header = (name) => home.headers.get(name) ?? "";
+  const csp = header("content-security-policy");
+  assert.ok(csp, "falta Content-Security-Policy");
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, "la política no debe permitir código en línea");
+  assert.equal(header("x-content-type-options"), "nosniff");
+  assert.equal(header("x-frame-options"), "DENY");
+  assert.match(header("referrer-policy"), /strict-origin/);
+  assert.match(header("permissions-policy"), /camera=\(\)/);
+});
+
 test("SEGURIDAD: se sirve por HTTPS cuando el destino es remoto", { skip: BASE_URL.startsWith("http://localhost") }, () => {
   assert.ok(BASE_URL.startsWith("https://"), `BASE_URL no es HTTPS: ${BASE_URL}`);
 });

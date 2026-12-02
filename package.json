@@ -23,7 +23,8 @@
     "mcp:verify": "node tools/mcp/verify-filesystem.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "ai:experiment": "node tools/ai-compare/run-experiment.mjs",
-    "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run"
+    "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run",
+    "serve:prod": "node tools/quality/serve-with-headers.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
