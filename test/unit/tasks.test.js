@@ -1,15 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_CRITERIA,
   clearCompleted,
   createTask,
   filterTasks,
   getStats,
+  hasActiveCriteria,
   isStatusFilter,
   isTask,
+  matchesQuery,
+  normalizeSearchText,
   removeTask,
   sanitizeTasks,
   toggleTask,
+  updateTask,
 } from "../../public/js/domain/tasks.js";
 import { ValidationError } from "../../public/js/domain/validation.js";
 
@@ -49,9 +54,9 @@ test("toggleTask, removeTask, clearCompleted y filterTasks NO mutan el array de 
   assert.equal(tasks.length, 2);
 });
 
-test("filterTasks('all') devuelve una copia, no la misma referencia", () => {
+test("filterTasks sin criterios devuelve una copia, no la misma referencia", () => {
   const tasks = [make()];
-  const result = filterTasks(tasks, "all");
+  const result = filterTasks(tasks);
   assert.deepEqual(result, tasks);
   assert.notEqual(result, tasks);
 });
@@ -85,10 +90,99 @@ test("clearCompleted deja solo las pendientes", () => {
 
 test("filterTasks por estado", () => {
   const tasks = [make({ id: "a", completed: true }), make({ id: "b" })];
-  assert.deepEqual(filterTasks(tasks, "completed").map((t) => t.id), ["a"]);
-  assert.deepEqual(filterTasks(tasks, "pending").map((t) => t.id), ["b"]);
-  assert.equal(filterTasks(tasks, "all").length, 2);
-  assert.equal(filterTasks(tasks, /** @type {any} */ ("desconocido")).length, 2);
+  assert.deepEqual(filterTasks(tasks, { status: "completed" }).map((t) => t.id), ["a"]);
+  assert.deepEqual(filterTasks(tasks, { status: "pending" }).map((t) => t.id), ["b"]);
+  assert.equal(filterTasks(tasks, { status: "all" }).length, 2);
+  assert.equal(filterTasks(tasks, { status: /** @type {any} */ ("desconocido") }).length, 2);
+});
+
+// ---------------------------------------------------------------- filtro por prioridad y búsqueda
+const sample = [
+  make({ id: "1", title: "Comprar pan", priority: "low" }),
+  make({ id: "2", title: "Estudiar Árbol binario", priority: "high" }),
+  make({ id: "3", title: "Pagar la luz", priority: "high", completed: true }),
+  make({ id: "4", title: "Llamar al médico", priority: "medium" }),
+];
+const ids = (tasks) => tasks.map((t) => t.id);
+
+test("filterTasks por prioridad", () => {
+  assert.deepEqual(ids(filterTasks(sample, { priority: "high" })), ["2", "3"]);
+  assert.deepEqual(ids(filterTasks(sample, { priority: "low" })), ["1"]);
+  assert.equal(filterTasks(sample, { priority: "all" }).length, 4);
+});
+
+test("normalizeSearchText quita tildes, mayúsculas y espacios sobrantes", () => {
+  assert.equal(normalizeSearchText("  ÁRBOL   Niño  "), "arbol nino");
+  assert.equal(normalizeSearchText(null), "");
+  assert.equal(normalizeSearchText(undefined), "");
+});
+
+test("matchesQuery: sin tildes ni mayúsculas y con todas las palabras en cualquier orden", () => {
+  const task = { title: "Estudiar Árbol binario" };
+  assert.equal(matchesQuery(task, "arbol"), true);
+  assert.equal(matchesQuery(task, "ÁRBOL"), true);
+  assert.equal(matchesQuery(task, "binario arbol"), true, "el orden no importa");
+  assert.equal(matchesQuery(task, "arbol grafo"), false, "deben estar TODAS las palabras");
+  assert.equal(matchesQuery(task, ""), true, "búsqueda vacía coincide con todo");
+  assert.equal(matchesQuery(task, "   "), true);
+  assert.equal(matchesQuery(task, "estu"), true, "coincide por fragmento");
+});
+
+test("filterTasks por búsqueda de texto", () => {
+  assert.deepEqual(ids(filterTasks(sample, { query: "arbol" })), ["2"]);
+  assert.deepEqual(ids(filterTasks(sample, { query: "la" })), ["3", "4"]);
+  assert.deepEqual(ids(filterTasks(sample, { query: "zzz" })), []);
+});
+
+test("filterTasks combina estado, prioridad y texto (se cumplen TODOS a la vez)", () => {
+  assert.deepEqual(ids(filterTasks(sample, { status: "pending", priority: "high" })), ["2"]);
+  assert.deepEqual(ids(filterTasks(sample, { status: "completed", priority: "high", query: "luz" })), ["3"]);
+  assert.deepEqual(ids(filterTasks(sample, { status: "pending", priority: "high", query: "luz" })), []);
+});
+
+test("hasActiveCriteria detecta cualquier filtro activo", () => {
+  assert.equal(hasActiveCriteria(DEFAULT_CRITERIA), false);
+  assert.equal(hasActiveCriteria({ status: "pending" }), true);
+  assert.equal(hasActiveCriteria({ priority: "low" }), true);
+  assert.equal(hasActiveCriteria({ query: "x" }), true);
+  assert.equal(hasActiveCriteria({ query: "   " }), false, "una búsqueda solo con espacios no filtra");
+});
+
+// ---------------------------------------------------------------- edición
+test("updateTask cambia título y prioridad y conserva el resto", () => {
+  const tasks = [make({ id: "a", completed: true, createdAt: 9 }), make({ id: "b" })];
+  const [edited, other] = updateTask(tasks, "a", { title: "  Nuevo   título ", priority: "high" });
+  assert.deepEqual(edited, { id: "a", title: "Nuevo título", completed: true, priority: "high", createdAt: 9 });
+  assert.deepEqual(other, tasks[1]);
+});
+
+test("updateTask solo aplica las propiedades presentes", () => {
+  const tasks = [make({ id: "a", title: "igual", priority: "low" })];
+  assert.equal(updateTask(tasks, "a", { priority: "high" })[0].title, "igual");
+  assert.equal(updateTask(tasks, "a", { title: "otro" })[0].priority, "low");
+});
+
+test("updateTask valida el título con las mismas reglas que createTask", () => {
+  const tasks = [make({ id: "a" })];
+  assert.throws(() => updateTask(tasks, "a", { title: "   " }), ValidationError);
+  assert.throws(() => updateTask(tasks, "a", { title: "x".repeat(121) }), ValidationError);
+});
+
+test("updateTask rechaza una prioridad inexistente en vez de cambiarla en silencio", () => {
+  assert.throws(() => updateTask([make({ id: "a" })], "a", { priority: "urgente" }), /prioridad/i);
+});
+
+test("updateTask con un id inexistente devuelve una copia sin cambios", () => {
+  const tasks = [make({ id: "a" })];
+  const result = updateTask(tasks, "zzz", { title: "x" });
+  assert.deepEqual(result, tasks);
+  assert.notEqual(result, tasks);
+});
+
+test("updateTask no muta el array ni las tareas de entrada", () => {
+  const tasks = Object.freeze([Object.freeze(make({ id: "a" }))]);
+  assert.doesNotThrow(() => updateTask(tasks, "a", { title: "nuevo", priority: "high" }));
+  assert.equal(tasks[0].title, "tarea");
 });
 
 test("isStatusFilter", () => {

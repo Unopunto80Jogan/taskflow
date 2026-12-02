@@ -1,5 +1,5 @@
 // Vista: lee y escribe el DOM. No contiene lógica de negocio ni toca LocalStorage.
-import { filterTasks, getStats } from "../domain/tasks.js";
+import { filterTasks, getStats, hasActiveCriteria } from "../domain/tasks.js";
 
 /** @typedef {import("../domain/tasks.js").Task} Task */
 /** @typedef {import("../state/store.js").State} State */
@@ -33,7 +33,12 @@ export function createView(doc) {
   /** @type {HTMLElement} */ const list = must(doc, "#task-list");
   /** @type {HTMLElement} */ const emptyState = must(doc, "#empty-state");
   /** @type {HTMLTemplateElement} */ const template = must(doc, "#task-template");
+  /** @type {HTMLTemplateElement} */ const editTemplate = must(doc, "#task-edit-template");
   /** @type {HTMLButtonElement} */ const clearButton = must(doc, "#clear-completed");
+  /** @type {HTMLInputElement} */ const searchInput = must(doc, "#search-input");
+  /** @type {HTMLSelectElement} */ const priorityFilter = must(doc, "#filter-priority");
+  /** @type {HTMLButtonElement} */ const clearFiltersButton = must(doc, "#clear-filters");
+  /** @type {HTMLElement} */ const resultsCount = must(doc, "#results-count");
   const filterButtons = /** @type {HTMLButtonElement[]} */ ([...doc.querySelectorAll("[data-filter]")]);
 
   /**
@@ -60,25 +65,60 @@ export function createView(doc) {
     priority.textContent = PRIORITY_LABEL[task.priority];
     priority.classList.add(PRIORITY_CLASS[task.priority]);
 
+    must(node, ".task-edit").setAttribute("aria-label", `Editar: ${task.title}`);
     must(node, ".task-delete").setAttribute("aria-label", `Eliminar: ${task.title}`);
     return node;
   }
 
+  /**
+   * Construye la fila en modo edición.
+   * @param {Task} task
+   * @returns {HTMLElement}
+   */
+  function buildEditElement(task) {
+    const node = /** @type {HTMLElement} */ (must(editTemplate.content, ".task-editing").cloneNode(true));
+    node.dataset.id = task.id;
+    /** @type {HTMLInputElement} */ const titleInput = must(node, ".edit-title");
+    titleInput.value = task.title; // .value (no HTML): seguro frente a XSS
+    /** @type {HTMLSelectElement} */ const prioritySelectEdit = must(node, ".edit-priority");
+    prioritySelectEdit.value = task.priority;
+    return node;
+  }
+
+  /**
+   * Mensaje de la lista vacía, distinto según el motivo.
+   * @param {number} total Tareas totales.
+   * @param {boolean} filtered Si hay filtros activos.
+   */
+  const emptyMessage = (total, filtered) =>
+    total === 0 ? "Aún no tienes tareas. Añade la primera arriba." : filtered ? "Ninguna tarea coincide con los filtros." : "No hay tareas que mostrar.";
+
   return {
     /** Elementos sobre los que la aplicación registra eventos. */
-    elements: { form, list, clearButton, filterButtons },
+    elements: { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton },
 
     /**
-     * Dibuja el estado completo: lista, filtros activos y estadísticas.
+     * Dibuja el estado completo: lista, filtros, contador y estadísticas.
      * @param {Readonly<State>} state
      */
     render(state) {
-      const visible = filterTasks(state.tasks, state.status);
-      list.replaceChildren(...visible.map((task) => buildTaskElement(task, task.id === state.lastAddedId)));
+      const visible = filterTasks(state.tasks, state.criteria);
+      list.replaceChildren(
+        ...visible.map((task) => (task.id === state.editingId ? buildEditElement(task) : buildTaskElement(task, task.id === state.lastAddedId)))
+      );
+
+      const filtered = hasActiveCriteria(state.criteria);
       emptyState.hidden = visible.length > 0;
+      emptyState.textContent = emptyMessage(state.tasks.length, filtered);
+      resultsCount.textContent = state.tasks.length === 0 ? "" : `Mostrando ${visible.length} de ${state.tasks.length} ${state.tasks.length === 1 ? "tarea" : "tareas"}`;
+      clearFiltersButton.hidden = !filtered;
+
+      // Se sincronizan los controles solo si difieren, para no mover el cursor mientras se escribe.
+      if (searchInput.value !== state.criteria.query) searchInput.value = state.criteria.query;
+      if (priorityFilter.value !== state.criteria.priority) priorityFilter.value = state.criteria.priority;
 
       for (const button of filterButtons) {
-        const active = button.dataset.filter === state.status;
+        const active = button.dataset.filter === state.criteria.status;
         button.classList.toggle("is-active", active);
         button.setAttribute("aria-pressed", String(active));
       }
@@ -90,7 +130,7 @@ export function createView(doc) {
       must(doc, "#stat-progress").textContent = `${stats.progress}%`;
     },
 
-    /** @returns {{ title: string, priority: string }} Valores actuales del formulario. */
+    /** @returns {{ title: string, priority: string }} Valores actuales del formulario de alta. */
     readForm: () => ({ title: input.value, priority: prioritySelect.value }),
 
     /** @param {string} message */
@@ -112,6 +152,39 @@ export function createView(doc) {
     },
 
     /**
+     * Lee el formulario de edición abierto.
+     * @returns {{ id: string, title: string, priority: string } | null} `null` si no hay ninguna fila en edición.
+     */
+    readEditForm() {
+      const row = /** @type {HTMLElement | null} */ (list.querySelector(".task-editing"));
+      if (!row) return null;
+      return {
+        id: row.dataset.id ?? "",
+        title: /** @type {HTMLInputElement} */ (must(row, ".edit-title")).value,
+        priority: /** @type {HTMLSelectElement} */ (must(row, ".edit-priority")).value,
+      };
+    },
+
+    /** @param {string} message Error de validación mostrado dentro del editor abierto. */
+    showEditError(message) {
+      const row = list.querySelector(".task-editing");
+      if (!row) return;
+      /** @type {HTMLInputElement} */ const titleInput = must(row, ".edit-title");
+      const error = must(row, ".edit-error");
+      error.textContent = message;
+      error.removeAttribute("hidden");
+      titleInput.setAttribute("aria-invalid", "true");
+      titleInput.focus();
+    },
+
+    /** Foco (y selección del texto) en el campo de título del editor abierto. */
+    focusEditTitle() {
+      /** @type {HTMLInputElement | null} */ const titleInput = list.querySelector(".task-editing .edit-title");
+      titleInput?.focus();
+      titleInput?.select();
+    },
+
+    /**
      * Devuelve el foco a un elemento de una tarea tras redibujar la lista (accesibilidad con teclado).
      * Si la tarea ya no está visible no hace nada.
      * @param {string} id
@@ -126,6 +199,10 @@ export function createView(doc) {
     focusAfterRemove() {
       /** @type {HTMLElement | null} */ const next = list.querySelector(".task-delete");
       (next ?? input).focus();
+    },
+
+    focusSearch() {
+      searchInput.focus();
     },
   };
 }

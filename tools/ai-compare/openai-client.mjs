@@ -18,12 +18,14 @@ export function createOpenAIClient({
 
   /**
    * @param {string} userMessage
+   * @param {{ system?: string | null }} [options] Mensaje de sistema opcional (rol).
    * @returns {Promise<{ text: string, usage: Record<string, number>, ms: number, model: string }>}
    */
-  async function chat(userMessage) {
+  async function chat(userMessage, { system = null } = {}) {
     let withTemperature = true;
     for (let attempt = 1; ; attempt++) {
-      const body = { model, messages: [{ role: "user", content: userMessage }], max_completion_tokens: 1800 };
+      const messages = [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: userMessage }];
+      const body = { model, messages, max_completion_tokens: 1800 };
       if (withTemperature) body.temperature = 0;
 
       const started = Date.now();

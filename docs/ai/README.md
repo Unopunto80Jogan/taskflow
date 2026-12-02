@@ -28,12 +28,12 @@ Documentación de la Fase 2: integración de herramientas de inteligencia artifi
 | 2 | 01-comparativa-asistentes y 03-prompts | Banco de pruebas y columna de Claude completados. **Columna de ChatGPT pendiente** (requiere una clave de API) |
 | 3 | 02-flujo-cursor | Guía, reglas de proyecto y laboratorios preparados. **Uso real de Cursor y evidencias pendientes** |
 | 4 | 04-refactorizacion-y-mcp | Refactorización, validaciones, JSDoc, calidad (tests, mutación, canary, CI) y MCP verificados. **Uso del MCP dentro de Cursor pendiente** |
-| 5 | 05-prompt-engineering y 06-reflexion | Pendiente |
+| 5 | 05-prompt-engineering y 06-reflexion | Ampliación de TaskFlow (filtro por prioridad, búsqueda, edición), banco de experimentos y reflexión completados. **Pendientes**: resultados con la API de ChatGPT, solución manual sin IA y comparación con GitHub Copilot |
 
 ## Cómo reproducir las comprobaciones
 
 ```bash
 npm install
-npm test          # 131 tests: unitarios, integración, banco de IA, documentación, MCP y herramientas
+npm test          # 186 tests: unitarios, integración, banco de IA, documentación, MCP y herramientas
 npm run ai:score  # puntuación objetiva de los asistentes
 ```

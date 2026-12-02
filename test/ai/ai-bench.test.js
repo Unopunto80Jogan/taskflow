@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const EX = resolve("docs/ai/ejercicios");
-const MODULES = ["parseQuickAdd", "sortTasks", "debounce"];
+const MODULES = ["parseQuickAdd", "sortTasks", "debounce", "history"];
 
 function runSpec(candidatesDir, moduleName) {
   // NODE_TEST_CONTEXT lo define el ejecutor de tests padre; si se hereda, el hijo no imprime el informe TAP.

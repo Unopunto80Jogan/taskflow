@@ -98,16 +98,93 @@ export function clearCompleted(tasks) {
   return tasks.filter((task) => !task.completed);
 }
 
+/** @typedef {"all" | Priority} PriorityFilter */
+
 /**
- * Filtra las tareas por estado.
+ * Criterios para filtrar la lista. Todos son opcionales; los que faltan no filtran.
+ * @typedef {object} Criteria
+ * @property {StatusFilter} [status] Estado: `all`, `pending` o `completed`.
+ * @property {PriorityFilter} [priority] Prioridad exacta o `all`.
+ * @property {string} [query] Texto a buscar en el título.
+ */
+
+/** Criterios que no filtran nada. */
+export const DEFAULT_CRITERIA = Object.freeze(/** @type {const} */ ({ status: "all", priority: "all", query: "" }));
+
+/**
+ * Normaliza un texto para buscar: sin tildes, en minúsculas y con los espacios colapsados.
+ * Así "Árbol", "arbol" y "ÁRBOL" se consideran iguales.
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function normalizeSearchText(text) {
+  return String(text ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Indica si el título de una tarea contiene TODAS las palabras de la búsqueda (sin importar el orden,
+ * las mayúsculas ni las tildes). Una búsqueda vacía coincide con todo.
+ * @param {Pick<Task, "title">} task
+ * @param {string} query
+ * @returns {boolean}
+ */
+export function matchesQuery(task, query) {
+  const terms = normalizeSearchText(query).split(" ").filter(Boolean);
+  if (terms.length === 0) return true;
+  const title = normalizeSearchText(task.title);
+  return terms.every((term) => title.includes(term));
+}
+
+/**
+ * Filtra las tareas combinando estado, prioridad y búsqueda (todos los criterios se cumplen a la vez).
  * @param {readonly Task[]} tasks
- * @param {StatusFilter} filter `all`, `pending` o `completed`. Un valor desconocido equivale a `all`.
+ * @param {Criteria} [criteria]
  * @returns {Task[]} Array nuevo; el original no se modifica.
  */
-export function filterTasks(tasks, filter) {
-  if (filter === "pending") return tasks.filter((task) => !task.completed);
-  if (filter === "completed") return tasks.filter((task) => task.completed);
-  return [...tasks];
+export function filterTasks(tasks, criteria = {}) {
+  const { status = "all", priority = "all", query = "" } = criteria;
+  return tasks.filter((task) => {
+    if (status === "pending" && task.completed) return false;
+    if (status === "completed" && !task.completed) return false;
+    if (priority !== "all" && task.priority !== priority) return false;
+    return matchesQuery(task, query);
+  });
+}
+
+/**
+ * Indica si hay algún criterio de filtrado activo.
+ * @param {Criteria} criteria
+ * @returns {boolean}
+ */
+export function hasActiveCriteria(criteria) {
+  return (criteria.status ?? "all") !== "all" || (criteria.priority ?? "all") !== "all" || normalizeSearchText(criteria.query) !== "";
+}
+
+/**
+ * Edita el título y/o la prioridad de una tarea. Si el id no existe, devuelve una copia sin cambios.
+ * @param {readonly Task[]} tasks
+ * @param {string} id
+ * @param {{ title?: unknown, priority?: unknown }} changes Solo se aplican las propiedades presentes.
+ * @returns {Task[]} Array nuevo; el original no se modifica.
+ * @throws {ValidationError} Si el título nuevo no es válido o la prioridad no existe (no se cambia nada).
+ */
+export function updateTask(tasks, id, changes) {
+  /** @type {string | undefined} */
+  let title;
+  if ("title" in changes) {
+    const result = validateTitle(changes.title);
+    if (!result.ok) throw new ValidationError(result.error);
+    title = result.value;
+  }
+  if ("priority" in changes && !isPriority(changes.priority)) throw new ValidationError("La prioridad no es válida.");
+  const priority = "priority" in changes ? /** @type {Priority} */ (changes.priority) : undefined;
+
+  return tasks.map((task) => (task.id === id ? { ...task, title: title ?? task.title, priority: priority ?? task.priority } : task));
 }
 
 /**
