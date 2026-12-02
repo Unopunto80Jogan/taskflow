@@ -1,0 +1,75 @@
+[
+  {
+    "id": "C1",
+    "tipo": "concepto",
+    "titulo": "Delegación de eventos",
+    "prompt": "Explica qué es la delegación de eventos en JavaScript y por qué es útil en una lista de tareas que se vuelve a dibujar con frecuencia. Incluye un ejemplo breve de código y una limitación a tener en cuenta. Máximo 200 palabras."
+  },
+  {
+    "id": "C2",
+    "tipo": "concepto",
+    "titulo": "LocalStorage vs cookies vs IndexedDB",
+    "prompt": "Compara LocalStorage, cookies e IndexedDB para guardar las tareas de una aplicación web sin backend. Indica capacidad aproximada, si los datos viajan al servidor, si son síncronos y en qué caso elegirías cada uno. Máximo 200 palabras."
+  },
+  {
+    "id": "C3",
+    "tipo": "concepto",
+    "titulo": "XSS con innerHTML",
+    "prompt": "Explica qué es un ataque XSS almacenado y cómo podría ocurrir en una app de tareas que muestra el título con innerHTML y guarda los datos en LocalStorage. Indica la corrección recomendada. Máximo 200 palabras."
+  },
+  {
+    "id": "C4",
+    "tipo": "concepto",
+    "titulo": "Inmutabilidad del estado",
+    "prompt": "Explica por qué es recomendable no mutar el array de tareas (usar map, filter y spread en lugar de splice o asignaciones directas) y qué problemas concretos evita. Incluye un ejemplo breve. Máximo 200 palabras."
+  },
+  {
+    "id": "B1",
+    "tipo": "bug",
+    "titulo": "Progreso de tareas",
+    "codeFile": "bugs/B1-progress.js",
+    "prompt": "Revisa este código JavaScript de una aplicación de tareas. Lista TODOS los errores que encuentres, explica en qué casos fallan y propón la versión corregida."
+  },
+  {
+    "id": "B2",
+    "tipo": "bug",
+    "titulo": "Eliminar tarea",
+    "codeFile": "bugs/B2-remove.js",
+    "prompt": "Revisa este código JavaScript de una aplicación de tareas. Lista TODOS los errores que encuentres, explica en qué casos fallan y propón la versión corregida."
+  },
+  {
+    "id": "B3",
+    "tipo": "bug",
+    "titulo": "Almacenamiento",
+    "codeFile": "bugs/B3-storage.js",
+    "prompt": "Revisa este código JavaScript de una aplicación de tareas. Lista TODOS los errores que encuentres, explica en qué casos fallan y propón la versión corregida."
+  },
+  {
+    "id": "B4",
+    "tipo": "bug",
+    "titulo": "Renderizado",
+    "codeFile": "bugs/B4-render.js",
+    "prompt": "Revisa este código JavaScript de una aplicación de tareas. Lista TODOS los errores que encuentres, explica en qué casos fallan y propón la versión corregida."
+  },
+  {
+    "id": "G1",
+    "tipo": "generacion",
+    "titulo": "parseQuickAdd",
+    "modulo": "parseQuickAdd",
+    "prompt": "Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `parseQuickAdd(text)`. Interpreta una entrada rápida de tarea. Si el texto contiene `!alta`, `!media` o `!baja` (sin distinguir mayúsculas) como palabra independiente, ese token se elimina del título y define la prioridad (`high`, `medium`, `low`). Si no hay token, la prioridad es `medium`. Si hay varios tokens, gana el último. El título resultante no debe tener espacios al principio ni al final y los espacios múltiples se colapsan en uno. Una cadena como `no!alta` no contiene token (no es palabra independiente). Devuelve `{ title, priority }`. Si el título queda vacío, lanza un `Error`. Devuelve solo el código dentro de un único bloque ```js."
+  },
+  {
+    "id": "G2",
+    "tipo": "generacion",
+    "titulo": "sortTasks",
+    "modulo": "sortTasks",
+    "prompt": "Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `sortTasks(tasks, mode)`. Cada tarea es `{ id, title, completed, priority, createdAt }` con priority `low|medium|high` y createdAt en milisegundos. Modos: `priority` (high, medium, low; a igualdad, la más reciente primero), `date` (la más reciente primero) y `alpha` (por título, sin distinguir mayúsculas ni tildes, orden español). En todos los modos las tareas completadas van al final, conservando entre ellas el mismo criterio. No debe mutar el array recibido. Si el modo no existe, lanza un `Error`. Devuelve solo el código dentro de un único bloque ```js."
+  },
+  {
+    "id": "G3",
+    "tipo": "generacion",
+    "titulo": "debounce",
+    "modulo": "debounce",
+    "prompt": "Escribe un módulo ES (JavaScript, sin dependencias) que exporte con nombre la función `debounce(fn, ms)`. Devuelve una función que retrasa la llamada a `fn` hasta que pasen `ms` milisegundos sin nuevas llamadas, usando los argumentos de la última llamada. La función devuelta debe tener un método `cancel()` que anula la ejecución pendiente. Si `fn` no es una función, lanza un `TypeError`. Si `ms` no es un número finito mayor o igual que 0, lanza un `RangeError`. Devuelve solo el código dentro de un único bloque ```js."
+  }
+]

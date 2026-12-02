@@ -1,0 +1,20 @@
+{
+  "_nota": "Fallos introducidos a propósito. 'detect' es una regex de ayuda para la pre-puntuación; la puntuación definitiva se confirma leyendo la respuesta.",
+  "B1": [
+    { "id": "B1.1", "bug": "Bucle con <=: recorre un índice de más; tasks[length] es undefined y lanza TypeError", "detect": "<=|off[- ]by[- ]one|un (elemento|índice|iteración) (de )?más|fuera de (rango|l[ií]mites)|undefined|out of (range|bounds)" },
+    { "id": "B1.2", "bug": "División entre cero con lista vacía: devuelve NaN", "detect": "NaN|divisi[oó]n (entre|por) cero|divid(e|ir) (entre|by) (0|zero)|lista vac[ií]a|empty (list|array)|length === 0|\\.length ===? ?0" }
+  ],
+  "B2": [
+    { "id": "B2.1", "bug": "Si el id no existe, findIndex devuelve -1 y splice(-1, 1) elimina la ÚLTIMA tarea", "detect": "-1|no (se )?encuentra|no existe|not found|inexistente|última tarea|last (item|element|task)" },
+    { "id": "B2.2", "bug": "Muta el array recibido (splice) en lugar de devolver uno nuevo", "detect": "mut(a|ación|ates?)|modifica el (array|original)|in[- ]place|inmutab|immutab|filter" }
+  ],
+  "B3": [
+    { "id": "B3.1", "bug": "loadTasks devuelve null si no hay datos (o lanza si el JSON está corrupto) y addTask hace push sobre null", "detect": "null|\\|\\| ?\\[\\]|try ?\\{|corrupt|JSON inv[aá]lido|invalid JSON|SyntaxError" },
+    { "id": "B3.2", "bug": "saveTasks no usa JSON.stringify: se guarda '[object Object]'", "detect": "stringify|\\[object Object\\]|serializ" },
+    { "id": "B3.3", "bug": "id = length + 1 genera ids duplicados tras eliminar tareas", "detect": "duplicad|colisi|collision|crypto|randomUUID|uuid|únic|unique|length ?\\+ ?1" }
+  ],
+  "B4": [
+    { "id": "B4.1", "bug": "XSS: task.title se inserta como HTML sin escapar", "detect": "XSS|inyecci[oó]n|injection|escap|sanitiz|textContent|script" },
+    { "id": "B4.2", "bug": "innerHTML += dentro del bucle reparsea y reconstruye toda la lista en cada iteración (ineficiente; destruye listeners y estado de los nodos existentes)", "detect": "\\+=|reparse|reconstru|rebuild|re-?render|rendimiento|performance|ineficien|listeners|replaceChildren|DocumentFragment|createElement" }
+  ]
+}
