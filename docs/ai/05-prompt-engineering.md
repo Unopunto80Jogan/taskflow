@@ -174,7 +174,7 @@ npm run ai:score                                           # puntúa chatgpt-zer
 | Comprobación | Resultado |
 |--------------|-----------|
 | Tests unitarios | 70 |
-| Tests de integración (`index.html` real + app completa en jsdom) | 41 |
+| Tests de integración de la aplicación (`index.html` real + app completa en jsdom) | 41 (más 9 de la política de seguridad, ver [04](04-refactorizacion-y-mcp.md#85-cabeceras-de-seguridad-endurecimiento-añadido-tras-el-paso-4)) |
 | Prueba de mutación | **30 / 30** fallos introducidos, detectados |
 | Cobertura (`public/js`) | 100 % líneas, 96,7 % ramas, 99,3 % funciones |
 | Navegador real (Chrome) | Búsqueda, prioridad, limpiar filtros, editor, error de validación, foco y persistencia correctos |
