@@ -106,6 +106,8 @@ public/js/domain/tasks.js(125,5): error TS2322: Type 'string | number' is not as
 
 ## 8. Puertas de calidad y resultados medidos
 
+> Las cifras de esta tabla son las **del cierre del paso 4**. Tras ampliar la aplicación en el paso 5 y añadir las cabeceras de seguridad, las cifras finales son otras (186 tests antes de las cabeceras, 30 mutantes): se recogen en [05](05-prompt-engineering.md#54-verificación) y en el README del proyecto.
+
 | Comando | Qué comprueba | Resultado |
 |---------|---------------|-----------|
 | `npm run lint` | ESLint (`eqeqeq`, `prefer-const`, `no-unused-vars`...) | 0 problemas |
@@ -145,6 +147,34 @@ Se comprobó que **detectan fallos**: contra un despliegue roto a propósito (m�
 ### 8.4 Integración continua
 
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) ejecuta en cada push y pull request, con Node 20 y 22: lint, tipos, tests y compilación, con permisos mínimos (`contents: read`).
+
+### 8.5 Cabeceras de seguridad (endurecimiento añadido tras el paso 4)
+
+Al revisar la seguridad se comprobó que el despliegue **no enviaba ninguna cabecera de seguridad**. Como la aplicación no usa scripts, estilos ni manejadores en línea, se pudo aplicar una política **estricta** desde [`vercel.json`](../../vercel.json):
+
+| Cabecera | Valor | Protege de |
+|----------|-------|-----------|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; ...; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` | XSS: aunque se colara código, el navegador no lo ejecutaría. Es defensa en profundidad sobre el uso de `textContent` |
+| `X-Content-Type-Options` | `nosniff` | Que el navegador adivine un tipo MIME distinto |
+| `X-Frame-Options` | `DENY` | *Clickjacking* (incrustar la web en un iframe) |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Filtrar rutas completas a otros sitios |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Acceso a funciones del dispositivo que la app no usa |
+
+**Cómo se verificó** (la política solo sirve si no rompe la aplicación):
+
+1. `npm run serve:prod` ([`tools/quality/serve-with-headers.mjs`](../../tools/quality/serve-with-headers.mjs)) sirve `public/` con **las mismas cabeceras que producción**, leídas de `vercel.json`. Está probado, incluido el intento de *path traversal* (6 tests).
+2. En Chrome real con esas cabeceras: la aplicación funciona completa (estilos, alta, edición, búsqueda, persistencia) y el navegador **bloquea** lo que debe. Eventos `securitypolicyviolation` reales, todos con `disposition: "enforce"`:
+
+```text
+script-src-elem  inline                         <- un <script> en línea fue bloqueado
+style-src-attr   inline                         <- un atributo style en línea fue bloqueado
+img-src          https://example.com/x.png      <- una imagen de otro origen fue bloqueada
+```
+
+3. [`test/integration/csp.test.js`](../../test/integration/csp.test.js) (9 tests) impide que la política se debilite (`unsafe-inline`, comodines) y que el HTML la incumpla (scripts, estilos o manejadores en línea; `eval`; `innerHTML =`).
+4. El **canary** comprueba las cabeceras en producción en cada despliegue.
+
+> Limitación: no se midió el efecto de la política sobre extensiones del navegador de terceros. HSTS (HTTPS estricto) lo gestiona la plataforma de despliegue y no se configura aquí.
 
 ## 9. Los fallos de la comparativa, convertidos en tests de regresión
 
