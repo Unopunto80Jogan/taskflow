@@ -65,43 +65,43 @@ Para no mezclar práctica con la entrega:
 git checkout -b practica/cursor
 ```
 
-Tras cada laboratorio, **el criterio de aceptación es siempre el mismo**: `npm test` verde y `npm run build` sin errores. Si no se cumple, el cambio no se acepta.
+Tras cada laboratorio, **el criterio de aceptación es siempre el mismo**: `npm run check` verde (lint, tipos, tests y build). Si no se cumple, el cambio no se acepta.
 
 ### L1. Chat contextual (solo lectura)
 
-Abrir el chat y adjuntar `public/js/app.js` y `public/js/tasks.js` como contexto.
+Abrir el chat y adjuntar como contexto `public/js/app.js`, `public/js/state/store.js`, `public/js/domain/tasks.js`, `public/js/infra/storage.js` y `public/js/ui/view.js`.
 
 ```text
 ¿Qué ocurre, paso a paso, desde que el usuario marca el checkbox de una tarea
 hasta que se actualiza la pantalla? Indica los nombres de las funciones y el archivo de cada una.
 ```
 
-**Criterio:** la respuesta cita `change` → `toggleTask` → `update` → `saveTasks` → `render`. Se contrasta con el código real.
+**Criterio:** la respuesta cita, en este orden: el listener `change` de la lista en `app.js` (delegación de eventos) → `store.toggleTask(id)` en `state/store.js` → `toggleTask` de `domain/tasks.js` (devuelve un array nuevo) → `setState`, que llama a `storage.save` (`infra/storage.js`) si cambiaron las tareas → los suscriptores → `view.render` en `ui/view.js`. Se contrasta con el código real y se anota cualquier paso que invente o se salte.
 
 ### L2. Edición inline
 
-Seleccionar la función `getStats` en `public/js/tasks.js` y pedir:
+Seleccionar la función `getStats` en `public/js/domain/tasks.js` (ya tiene JSDoc) y pedir:
 
 ```text
-Añade comentarios JSDoc completos con @param y @returns, sin cambiar el comportamiento.
+Añade un bloque @example al JSDoc existente con una llamada y su resultado, sin cambiar el comportamiento ni el código.
 ```
 
-**Criterio:** el diff solo añade comentarios (`git diff` sin cambios en líneas de código) y `npm test` sigue verde.
+**Criterio:** el diff solo añade líneas de comentario (`git diff` sin cambios en líneas de código) y `npm run check` sigue verde.
 
 ### L3. Composer: cambio en varios archivos
 
 ```text
 Añade un botón "Exportar JSON" en el panel de estadísticas que descargue las tareas actuales
-como tasks.json. Debe estar en public/index.html, la lógica de serialización en public/js/tasks.js
-(función pura exportTasks) y el evento en public/js/app.js. Añade tests de exportTasks en test/.
-Respeta las reglas del proyecto.
+como tasks.json. Debe estar en public/index.html, la lógica de serialización en
+public/js/domain/tasks.js (función pura exportTasks) y el evento en public/js/app.js.
+Añade tests de exportTasks en test/unit/. Respeta las reglas del proyecto.
 ```
 
-**Criterio:** cambian los 4 archivos indicados, existen tests nuevos de `exportTasks`, `npm test` verde, el botón funciona en el navegador y no se usa `innerHTML`.
+**Criterio:** cambian los archivos indicados, existen tests nuevos de `exportTasks`, `npm run check` verde, el botón funciona en el navegador (`npm run serve:prod`, para probarlo con la CSP real) y no se usa `innerHTML` ni scripts o manejadores en línea.
 
 ### L4. Autocompletado
 
-Escribir en `tasks.js` el comentario `// Devuelve las tareas de prioridad alta pendientes` y observar la sugerencia.
+Escribir en `public/js/domain/tasks.js` el comentario `// Devuelve las tareas de prioridad alta pendientes` y observar la sugerencia.
 
 **Criterio:** se anota si la sugerencia era correcta y si se editó antes de aceptarla.
 
@@ -111,10 +111,17 @@ Una fila por laboratorio. No se rellena con suposiciones.
 
 | Lab | Fecha | Modelo elegido en Cursor | Tiempo | ¿Cumplió el criterio? | Qué hubo que corregir | Captura (ruta en `docs/ai/capturas/`) |
 |-----|-------|--------------------------|--------|----------------------|----------------------|----------------------------------------|
-| L1 | | | | | | |
-| L2 | | | | | | |
-| L3 | | | | | | |
-| L4 | | | | | | |
+| L1 | 2026-12-03 | Grok 4.7 | 16 s | **Sí.** Cadena completa y correcta: `change` en `initApp` → `store.toggleTask` → `toggleTask` (dominio, array nuevo) → `setState` → `storage.save` → `view.render` | Nada. Todas las funciones, archivos y claves citados (`rowId`, `taskflow.tasks.v1`, `focusTask`, `buildTaskElement`, `getStats`) coinciden con el código. Añadió además el detalle del renderizado y la recuperación del foco, que el criterio no exigía | `capturas/L1-chat-1.png` y `capturas/L1-chat-2.png` (se tapó el bloque de cuenta del usuario) |
+| L2 | 2026-12-03 | Grok 4.7 | 1 min 15 s | **Sí.** El diff añade 6 líneas de comentario (`@example`) y ninguna de código; `npm run check` en verde (240 tests); el ejemplo se ejecutó y devuelve exactamente `{ total: 2, completed: 1, pending: 1, progress: 50 }` | Nada | `capturas/L2-edicion.png` (se taparon las rutas del usuario) |
+| L3 | 2026-12-03 | Grok 4.7 | 4 min | **Sí.** Modificó `index.html`, `domain/tasks.js`, `app.js` y añadió 4 tests (3 unitarios y 1 de integración): 244 tests, `npm run check` en verde. Probado en el navegador con la CSP real (`serve:prod`): descarga `tasks.json` con las 12 tareas (2 de ellas con `completed: true`) y también con el filtro «Completadas» activo (solo 2 visibles). Sin errores de CSP en la consola (solo un 404 de `favicon.ico`, ajeno) | Nada que corregir detectado al revisar el diff. Tras la tarea se alcanzó el límite de uso del plan | `capturas/L3-resultado.png` |
+| L4 | 2026-12-03 | — | — | **No realizado.** El plan alcanzó su límite de uso tras L1 a L3 y ya no permitía escribir en la herramienta | — | — |
+
+**Notas del registro** (2026-12-03):
+
+- **Cambio de nombre**: durante la práctica, la web oficial de Cursor (`cursor.com`) anunciaba «Cursor is now Grok Build» y, en su blog, «Cursor is now a part of SpaceX» (21 de septiembre de 2026). Los menús, atajos y el modelo por defecto (Grok 4.7) pueden diferir de la documentación anterior; por eso los atajos de este documento siguen **sin verificar**.
+- **Límite de uso**: el plan se agotó después de L3, así que L4 no pudo hacerse. Es un dato de la comparativa (apartado «Coste / límites del plan» de [06](06-reflexion.md)), no un fallo del experimento.
+- **Interfaz**: el chat de la versión usada ya funciona como agente (muestra «Explored … files» y edita archivos); no se localizó un selector de modo separado.
+- **Evidencias**: las capturas tienen tapados el nombre de la cuenta y las rutas del usuario.
 
 ## 8. Atajos de teclado (Windows)
 
