@@ -1,0 +1,34 @@
+# Orquestación local: `docker compose up --build` y abre http://localhost:3000
+# Endurecimiento: sistema de archivos de solo lectura, sin capacidades de Linux, sin escalada de privilegios,
+# y límites de memoria y procesos. La aplicación no escribe en disco (los datos viven en memoria), así que no los necesita.
+services:
+  taskflow:
+    build:
+      context: .
+    image: taskflow:local
+    container_name: taskflow
+    ports:
+      # Solo accesible desde este equipo. Para exponerlo a la red local: "3000:3000"
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Orígenes CORS autorizados (vacío = solo mismo origen). Ejemplo: CORS_ORIGIN=http://localhost:5173
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+      # Detrás de un proxy inverso pon true para que el límite de peticiones use la IP real del cliente
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    init: true # un proceso "init" recoge procesos huérfanos y reenvía las señales
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 100
+    stop_grace_period: 15s # algo más que SHUTDOWN_TIMEOUT_MS (10 s): da tiempo al apagado ordenado
+    # El healthcheck se hereda del Dockerfile (consulta /api/v1/health)
