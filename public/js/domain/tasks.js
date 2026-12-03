@@ -191,6 +191,12 @@ export function updateTask(tasks, id, changes) {
  * Calcula las estadísticas del panel lateral.
  * @param {readonly Task[]} tasks
  * @returns {Stats}
+ * @example
+ * getStats([
+ *   { id: "1", title: "Preparar informe", completed: true, priority: "high", createdAt: 0 },
+ *   { id: "2", title: "Enviar informe", completed: false, priority: "medium", createdAt: 1 },
+ * ]);
+ * // { total: 2, completed: 1, pending: 1, progress: 50 }
  */
 export function getStats(tasks) {
   const total = tasks.length;
