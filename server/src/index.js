@@ -67,13 +67,21 @@ async function main() {
   const config = loadConfig(); // lanza si falta PORT u otra variable vital: el servidor se niega a arrancar
   const logger = createLogger({ level: config.logLevel });
   const securityHeaders = loadSecurityHeaders(resolve(REPO_ROOT, "vercel.json"), logger);
-  const { shutdown } = await startServer({ config, logger, securityHeaders });
+  const started = startServer({ config, logger, securityHeaders });
 
+  // Los manejadores de señales se registran ANTES de que el servidor empiece a escuchar (y por tanto antes de que
+  // nadie pueda ver que está arrancado). Si se registraran después, un SIGTERM recibido en ese instante (un orquestador
+  // que arranca y reinicia deprisa) mataría el proceso sin apagado ordenado. Si la señal llega mientras arranca, se
+  // espera a que arranque y se apaga con orden.
   for (const signal of /** @type {const} */ (["SIGTERM", "SIGINT"])) {
     process.once(signal, () => {
-      shutdown(signal).then(() => process.exit(0));
+      started.then(({ shutdown }) => shutdown(signal)).then(
+        () => process.exit(0),
+        () => process.exit(1), // si ni siquiera pudo arrancar, main() ya informa del motivo
+      );
     });
   }
+  await started;
   // Un rechazo de promesa o una excepción sin capturar dejan el proceso en un estado desconocido: se registra y se sale
   // con código distinto de cero para que el orquestador (Docker, systemd, Vercel) lo reinicie limpio.
   process.on("unhandledRejection", (reason) => {
