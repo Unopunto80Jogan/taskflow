@@ -330,7 +330,7 @@ $ npm test
 
 $ npm run build
 Rebuilding...
-Done in 750ms.                               (public/css/output.css: 14,917 bytes)
+Done in 806ms.                               (public/css/output.css: 14,917 bytes)
 ```
 
 The one skipped test is the `SIGTERM` shutdown test: Windows does not deliver that signal to Node's handlers, so it is skipped here and runs on Linux in the CI. The same behaviour is also checked inside the real container (see 9.1).
@@ -362,7 +362,7 @@ $ npm run test:coverage
 # server/src/app.js                            | 100.00 |   100.00 |  100.00
 # server/src/config/env.js                     | 100.00 |    96.00 |  100.00
 # server/src/controllers/task.controller.js    | 100.00 |   100.00 |  100.00
-# server/src/index.js                          |  83.16 |    84.62 |   76.92
+# server/src/index.js                          |  86.41 |    85.71 |   76.92
 # server/src/middlewares/error-handler.js      | 100.00 |   100.00 |  100.00
 # server/src/middlewares/http-guards.js        | 100.00 |   100.00 |  100.00
 # server/src/middlewares/method-not-allowed.js | 100.00 |   100.00 |  100.00
@@ -374,7 +374,7 @@ $ npm run test:coverage
 # server/src/services/task.service.js          | 100.00 |   100.00 |  100.00
 # server/src/utils/logger.js                   | 100.00 |    92.31 |  100.00
 # server/src/validators/task.validator.js      | 100.00 |   100.00 |  100.00
-# all files (incl. tests)                      |  99.54 |    96.46 |   96.50
+# all files (incl. tests)                      |  99.57 |    96.46 |   96.50
 ```
 
 `server/src/index.js` (the `main()` function and signal handlers) shows less than 100 % because those lines only run in **child processes**, which the tests do exercise (refusing to start, port in use, graceful shutdown) but the coverage tool does not merge.

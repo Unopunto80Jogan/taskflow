@@ -330,7 +330,7 @@ $ npm test
 
 $ npm run build
 Rebuilding...
-Done in 750ms.                               (public/css/output.css: 14,917 bytes)
+Done in 806ms.                               (public/css/output.css: 14,917 bytes)
 ```
 
 El test omitido es el del apagado con `SIGTERM`: Windows no entrega esa señal a los manejadores de Node, así que aquí se omite y se ejecuta en Linux dentro del CI. El mismo comportamiento se comprueba además dentro del contenedor real (ver 9.1).
@@ -362,7 +362,7 @@ $ npm run test:coverage
 # server/src/app.js                            | 100.00 |   100.00 |  100.00
 # server/src/config/env.js                     | 100.00 |    96.00 |  100.00
 # server/src/controllers/task.controller.js    | 100.00 |   100.00 |  100.00
-# server/src/index.js                          |  83.16 |    84.62 |   76.92
+# server/src/index.js                          |  86.41 |    85.71 |   76.92
 # server/src/middlewares/error-handler.js      | 100.00 |   100.00 |  100.00
 # server/src/middlewares/http-guards.js        | 100.00 |   100.00 |  100.00
 # server/src/middlewares/method-not-allowed.js | 100.00 |   100.00 |  100.00
@@ -374,7 +374,7 @@ $ npm run test:coverage
 # server/src/services/task.service.js          | 100.00 |   100.00 |  100.00
 # server/src/utils/logger.js                   | 100.00 |    92.31 |  100.00
 # server/src/validators/task.validator.js      | 100.00 |   100.00 |  100.00
-# all files (incl. tests)                      |  99.54 |    96.46 |   96.50
+# all files (incl. tests)                      |  99.57 |    96.46 |   96.50
 ```
 
 `server/src/index.js` (la función `main()` y los manejadores de señales) no llega al 100 % porque esas líneas solo se ejecutan en **procesos hijo**, que los tests sí ejercitan (negarse a arrancar, puerto ocupado, apagado ordenado) pero la herramienta de cobertura no suma.
