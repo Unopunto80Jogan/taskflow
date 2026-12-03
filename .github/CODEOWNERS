@@ -1,0 +1,7 @@
+# Quién debe revisar los cambios en cada zona. Con la protección de rama "Require review from Code Owners",
+# GitHub exige la aprobación de estas personas antes de fusionar.
+*                       @Unopunto80Jogan
+/server/                @Unopunto80Jogan
+/.github/               @Unopunto80Jogan
+/Dockerfile             @Unopunto80Jogan
+/vercel.json            @Unopunto80Jogan

@@ -1,0 +1,37 @@
+# Actualizaciones automáticas de dependencias: Dependabot abre una pull request por cada cambio, el CI la valida
+# (lint, tipos, tests, mutación, auditoría y prueba del contenedor) y solo se fusiona si todo pasa.
+version: 2
+updates:
+  # Dependencias de npm: el proyecto y el workspace server/ comparten un único package-lock.json
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # Las herramientas de desarrollo se agrupan para no inundar de pull requests
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      server-runtime:
+        patterns: [express, cors, dotenv]
+        update-types: [minor, patch]
+
+  # Las acciones de GitHub Actions también envejecen y también tienen vulnerabilidades
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(deps)"
+
+  # Imagen base del contenedor (node:22-alpine)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
