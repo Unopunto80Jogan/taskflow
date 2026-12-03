@@ -13,8 +13,8 @@ Comparar tres asistentes de IA (ChatGPT, Claude y GitHub Copilot) en tres tareas
 | Asistente | Cómo se ejecutó | Estado |
 |-----------|-----------------|--------|
 | **Claude** | Claude (modelo `claude-sonnet-5-5`), 2 de diciembre de 2026 | Completado |
-| **ChatGPT** | Interfaz web de ChatGPT, copiando y pegando cada prompt en un chat nuevo (2 de diciembre de 2026). Modelo y versión: los que ofrecía la cuenta gratuita en ese momento, no registrados | Completado |
-| **GitHub Copilot** | Chat de Copilot del editor, con los mismos 12 prompts; cada prompt se ejecutó de forma aislada (2 de diciembre de 2026). Plan: **Copilot Pro**. Modelo concreto no registrado | Completado |
+| **ChatGPT** | Interfaz web de ChatGPT, copiando y pegando cada prompt en un chat nuevo (2 de diciembre de 2026). Cuenta corporativa **ChatGPT Enterprise**; modelo **«luna»**, tal como aparece en el selector de la herramienta (versión exacta no registrada) | Completado |
+| **GitHub Copilot** | Chat de Copilot del editor, con los mismos 12 prompts; cada prompt se ejecutó de forma aislada (2 de diciembre de 2026). Cuenta corporativa con **Copilot Pro**. Modelo concreto no registrado | Completado |
 
 > La vía programática (API de OpenAI con `tools/ai-compare/run-openai.mjs`) **no se pudo usar**: las tres claves probadas respondieron *429: no credits remaining* (cuentas de API sin saldo). Se usó la interfaz web. Las conclusiones de este documento son solo sobre lo medido y con las limitaciones del apartado 7.
 
@@ -100,7 +100,7 @@ El banco se validó antes de usarse y se corrigieron tres problemas propios (eje
 ## 7. Sesgos y limitaciones
 
 - **La columna de Claude no es a ciegas**: el asistente conocía los tests y la solución de referencia cuando respondió. Es una fuente de sesgo favorable y el 32/32 y 9/9 de Claude deben leerse con cautela. Para repetirlo a ciegas basta con pegar los prompts de `prompts.json` en una conversación nueva de claude.ai. ChatGPT y Copilot sí se ejecutaron sin conocer los tests, pero los tests (y los fallos catalogados) tampoco los escribió un tercero independiente.
-- **Sin control de versión ni temperatura**: ChatGPT y Copilot se usaron por su interfaz y no se registró el modelo exacto ni la temperatura. Es un dato que falta, no uno que se haya omitido a propósito.
+- **Sin control de versión ni temperatura**: ChatGPT (Enterprise, modelo «luna») y Copilot (Pro) se usaron por su interfaz, desde cuentas corporativas, y no se registró la versión exacta del modelo ni la temperatura. Los planes de empresa pueden diferir de los de uso personal, así que los resultados no son extrapolables a las versiones gratuitas. Es un dato que falta, no uno que se haya omitido a propósito.
 - **Un solo intento por asistente y prompt**: no se mide la variabilidad entre ejecuciones.
 - **Efecto techo**: los tres obtienen la nota máxima, así que el banco **no discrimina** entre ellos. Para distinguirlos harían falta problemas más difíciles.
 - **Pre-puntuación de fallos con expresiones regulares**: es indulgente (por ejemplo, la palabra "undefined" puede aparecer sin explicar el fallo). Cada resultado debe confirmarse leyendo la respuesta.
