@@ -176,6 +176,48 @@ test("Borrar completadas elimina solo las completadas", (t) => {
   assert.deepEqual(titles(), ["a"]);
 });
 
+test("Exportar JSON descarga todas las tareas, aunque haya filtros activos", (t) => {
+  const { $, add, doc } = setup(t);
+  add("Pendiente", "low");
+  add("Completada", "high");
+  $(".task-check").click();
+  $('[data-filter="completed"]').click();
+
+  let downloadedBlob;
+  let downloadedContent;
+  let revokedUrl;
+  let clickedLink;
+  const NativeBlob = doc.defaultView.Blob;
+  doc.defaultView.Blob = class extends NativeBlob {
+    constructor(parts, options) {
+      super(parts, options);
+      downloadedContent = parts.join("");
+    }
+  };
+  doc.defaultView.URL.createObjectURL = (blob) => {
+    downloadedBlob = blob;
+    return "blob:tasks-export";
+  };
+  doc.defaultView.URL.revokeObjectURL = (url) => {
+    revokedUrl = url;
+  };
+  const clickLink = doc.defaultView.HTMLElement.prototype.click;
+  doc.defaultView.HTMLElement.prototype.click = function () {
+    if (this.matches("a[download]")) clickedLink = this;
+    else clickLink.call(this);
+  };
+
+  $("#export-tasks").click();
+
+  assert.equal(downloadedBlob.type, "application/json");
+  assert.equal(clickedLink.download, "tasks.json");
+  assert.deepEqual(JSON.parse(downloadedContent), [
+    { id: "id2", title: "Completada", completed: true, priority: "high", createdAt: 1002 },
+    { id: "id1", title: "Pendiente", completed: false, priority: "low", createdAt: 1001 },
+  ]);
+  assert.equal(revokedUrl, "blob:tasks-export");
+});
+
 test("persistencia: al volver a abrir la app se recuperan las tareas guardadas", (t) => {
   const backend = memoryBackend();
   const first = setup(t, { backend });

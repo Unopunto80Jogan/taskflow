@@ -4,6 +4,7 @@ import {
   DEFAULT_CRITERIA,
   clearCompleted,
   createTask,
+  exportTasks,
   filterTasks,
   getStats,
   hasActiveCriteria,
@@ -199,6 +200,22 @@ test("getStats con lista vacía no divide entre cero (regresión del fallo B1.2)
 test("getStats calcula totales y porcentaje redondeado", () => {
   assert.deepEqual(getStats([make({ completed: true }), make(), make(), make()]), { total: 4, completed: 1, pending: 3, progress: 25 });
   assert.equal(getStats([make({ completed: true }), make({ completed: true }), make()]).progress, 67);
+});
+
+// ---------------------------------------------------------------- exportación
+test("exportTasks serializa todas las tareas como JSON legible sin mutarlas", () => {
+  const tasks = Object.freeze([
+    Object.freeze(make({ id: "a", title: "Preparar informe", completed: true, priority: "high", createdAt: 123 })),
+    Object.freeze(make({ id: "b", title: "Enviar informe", createdAt: 456 })),
+  ]);
+  const result = exportTasks(tasks);
+
+  assert.equal(result, JSON.stringify(tasks, null, 2));
+  assert.deepEqual(JSON.parse(result), tasks);
+});
+
+test("exportTasks serializa una lista vacía", () => {
+  assert.equal(exportTasks([]), "[]");
 });
 
 // ---------------------------------------------------------------- datos no fiables

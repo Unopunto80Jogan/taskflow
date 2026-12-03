@@ -1,5 +1,6 @@
 // Composición de la aplicación: conecta el estado, la vista y los eventos del usuario.
 import { ValidationError } from "./domain/validation.js";
+import { exportTasks } from "./domain/tasks.js";
 import { createStorage } from "./infra/storage.js";
 import { createStore } from "./state/store.js";
 import { createView } from "./ui/view.js";
@@ -14,7 +15,7 @@ import { createView } from "./ui/view.js";
 export function initApp({ document: doc = globalThis.document, storage = createStorage(), deps } = {}) {
   const store = createStore({ storage, deps });
   const view = createView(doc);
-  const { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton } = view.elements;
+  const { form, list, clearButton, exportButton, filterButtons, searchInput, priorityFilter, clearFiltersButton } = view.elements;
 
   // El estado manda: cada cambio vuelve a dibujar la pantalla.
   store.subscribe(view.render);
@@ -110,6 +111,21 @@ export function initApp({ document: doc = globalThis.document, storage = createS
   });
 
   clearButton.addEventListener("click", () => store.clearCompleted());
+
+  exportButton.addEventListener("click", () => {
+    const browser = doc.defaultView;
+    if (!browser) throw new Error("No se puede exportar sin una ventana del navegador.");
+    const blob = new browser.Blob([exportTasks(store.getState().tasks)], { type: "application/json" });
+    const url = browser.URL.createObjectURL(blob);
+    const link = doc.createElement("a");
+    link.href = url;
+    link.download = "tasks.json";
+    try {
+      link.click();
+    } finally {
+      browser.URL.revokeObjectURL(url);
+    }
+  });
 
   return { store, view };
 }

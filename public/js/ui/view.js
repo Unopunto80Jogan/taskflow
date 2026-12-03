@@ -35,6 +35,7 @@ export function createView(doc) {
   /** @type {HTMLTemplateElement} */ const template = must(doc, "#task-template");
   /** @type {HTMLTemplateElement} */ const editTemplate = must(doc, "#task-edit-template");
   /** @type {HTMLButtonElement} */ const clearButton = must(doc, "#clear-completed");
+  /** @type {HTMLButtonElement} */ const exportButton = must(doc, "#export-tasks");
   /** @type {HTMLInputElement} */ const searchInput = must(doc, "#search-input");
   /** @type {HTMLSelectElement} */ const priorityFilter = must(doc, "#filter-priority");
   /** @type {HTMLButtonElement} */ const clearFiltersButton = must(doc, "#clear-filters");
@@ -95,7 +96,7 @@ export function createView(doc) {
 
   return {
     /** Elementos sobre los que la aplicación registra eventos. */
-    elements: { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton },
+    elements: { form, list, clearButton, exportButton, filterButtons, searchInput, priorityFilter, clearFiltersButton },
 
     /**
      * Dibuja el estado completo: lista, filtros, contador y estadísticas.

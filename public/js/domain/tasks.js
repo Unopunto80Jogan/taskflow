@@ -210,6 +210,15 @@ export function getStats(tasks) {
 }
 
 /**
+ * Serializa todas las tareas como JSON legible sin modificar la entrada.
+ * @param {readonly Task[]} tasks
+ * @returns {string}
+ */
+export function exportTasks(tasks) {
+  return JSON.stringify(tasks, null, 2);
+}
+
+/**
  * Comprueba que un valor desconocido (por ejemplo, leído de LocalStorage) tiene forma de tarea.
  * @param {unknown} value
  * @returns {value is Task}
