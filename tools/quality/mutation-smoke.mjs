@@ -114,6 +114,8 @@ process.on("SIGINT", () => {
 });
 
 const { NODE_TEST_CONTEXT: _ignored, ...env } = process.env;
+// MUTATION_ONLY=<texto> ejecuta solo los mutantes cuyo nombre lo contiene (útil tras un cambio pequeño, sin repetir los 67)
+const only = process.env.MUTATION_ONLY ? new RegExp(process.env.MUTATION_ONLY, "i") : null;
 let survivors = 0;
 
 /** @param {string[]} dirs */
@@ -127,7 +129,7 @@ try {
     process.exit(2);
   }
 
-  for (const mutant of MUTANTS) {
+  for (const mutant of MUTANTS.filter((x) => !only || only.test(x.name))) {
     const path = resolve(mutant.file);
     const source = readFileSync(path, "utf8");
     if (!source.includes(mutant.find)) {
@@ -149,6 +151,7 @@ try {
   restoreAll();
 }
 
-const killedCount = MUTANTS.length - survivors;
-console.log(`\nMutantes detectados: ${killedCount}/${MUTANTS.length}`);
+const executed = MUTANTS.filter((x) => !only || only.test(x.name)).length;
+const killedCount = executed - survivors;
+console.log(`\nMutantes detectados: ${killedCount}/${executed}`);
 process.exit(survivors === 0 ? 0 : 1);
