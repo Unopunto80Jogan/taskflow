@@ -13,7 +13,7 @@
 |-----------|----------------------------|
 | **Detección de errores** | En la [comparativa](01-comparativa-asistentes.md), Claude identificó los 9 fallos introducidos a propósito. Esos fallos son ahora tests de regresión permanentes ([documento 04](04-refactorizacion-y-mcp.md#9-los-fallos-de-la-comparativa-convertidos-en-tests-de-regresión)) |
 | **Velocidad en tareas acotadas** | Funciones con validación y JSDoc completas en una sola iteración (`debounce`, `sortTasks`, `parseQuickAdd`, `createHistory`: 32/32 tests) |
-| **Volumen de pruebas** | De 5 tests en la fase 1 a 240 en la fase 2, con 100 % de cobertura de líneas y 30/30 mutantes detectados |
+| **Volumen de pruebas** | De 5 tests en la fase 1 a 243 en la fase 2, con 100 % de cobertura de líneas y 30/30 mutantes detectados |
 | **Refactorización guiada** | Separación en capas sin cambiar el comportamiento, verificada con jsdom y en Chrome real |
 | **Documentación** | JSDoc en todas las funciones públicas, comprobado por `tsc` en modo estricto |
 | **Automatización de la verificación** | Banco de pruebas, cliente de la API, prueba de mutación, canary y CI construidos y probados |
@@ -64,22 +64,28 @@
 
 Se repiten los **mismos laboratorios L1 a L4** de [02-flujo-cursor.md](02-flujo-cursor.md#6-laboratorios-se-hacen-en-una-rama-de-práctica) con Copilot, en una rama de práctica, con el mismo criterio de aceptación: `npm run check` en verde.
 
-### 5.4 Ficha de comparación (a rellenar con datos reales)
+### 5.4 Ficha de comparación (datos reales, 3 de diciembre de 2026)
 
-| Criterio | Cursor | GitHub Copilot | Evidencia |
+**Condiciones, para leer los datos con cautela.** Cursor (ya renombrado «Grok Build», ver [02](02-flujo-cursor.md#7-registro-de-evidencias)) se usó con el modelo **Grok 4.7**. Copilot se usó con la versión **gratuita**, con un modelo **no identificado**. Por tanto, las diferencias pueden deberse a la herramienta, al modelo o a ambos, y esta muestra **no permite separarlo**. Cada laboratorio se hizo **una sola vez**.
+
+| Criterio | Cursor (Grok 4.7) | GitHub Copilot (gratuito) | Evidencia |
 |----------|--------|----------------|-----------|
-| L1 Chat contextual: ¿cita las funciones correctas? | | | |
-| L2 Edición inline: ¿solo añade JSDoc? (`git diff`) | | | |
-| L3 Cambio en varios archivos: ¿cumple el criterio a la primera? | | | |
-| L4 Autocompletado: ¿sugerencia correcta sin editar? | | | |
-| Contexto del proyecto (reglas, archivos adjuntos) | | | |
-| Revisión de cambios antes de aceptar | | | |
-| Soporte de servidores MCP | | | |
-| Velocidad percibida (tiempo por laboratorio) | | | |
-| Coste / límites del plan usado | | | |
-| Privacidad: ¿qué datos envía? (revisar ajustes) | | | |
-| Facilidad de configuración | | | |
+| L1 Chat contextual: ¿cita las funciones correctas? | **Sí**, cadena completa. 16 s. Archivos adjuntados con `@` | **Sí**, cadena completa, con un matiz extra correcto (el foco no se mueve si el filtro oculta la tarea). Unos segundos (no medido). Archivos nombrados en el prompt | [02](02-flujo-cursor.md), [`copilot-labs/L1-respuesta.md`](resultados/copilot-labs/L1-respuesta.md), capturas L1 de Cursor |
+| L2 Edición inline: ¿solo añade JSDoc? (`git diff`) | **Sí**: 6 líneas de comentario, 0 de código. 1 min 15 s | **Sí**: 6 líneas de comentario, 0 de código. 19 s | [`capturas/L2-edicion.png`](capturas/L2-edicion.png), [`copilot-labs/L2-diff.md`](resultados/copilot-labs/L2-diff.md) |
+| L3 Cambio en varios archivos: ¿cumple el criterio a la primera? | **Sí**: 5 archivos, 4 tests nuevos, 244 tests, descarga correcta. 4 min | **Sí**: 6 archivos, 3 tests nuevos, 243 tests, descarga correcta. Tiempo no medido (unos 8 min entre el inicio y la primera descarga, incluida la revisión) | [`capturas/L3-resultado.png`](capturas/L3-resultado.png), [`copilot-labs/L3-informe.md`](resultados/copilot-labs/L3-informe.md) |
+| L4 Autocompletado: ¿sugerencia correcta sin editar? | **No realizado**: se agotó el límite de uso del plan tras L3 | **Pendiente de confirmar por el autor** | — |
+| Contexto del proyecto (reglas, archivos adjuntos) | En L3 respetó las reglas del proyecto (sin `innerHTML` ni código en línea) | Ídem | Diffs de L3 revisados |
+| Revisión de cambios antes de aceptar | No evaluado de forma sistemática (se revisó con `git diff`) | Ídem | — |
+| Soporte de servidores MCP | **No evaluado en la herramienta.** La configuración está en `.cursor/mcp.json` y el servidor se verificó con un cliente propio ([04](04-refactorizacion-y-mcp.md)) | No evaluado | — |
+| Velocidad percibida (tiempo por laboratorio) | L1 16 s · L2 75 s · L3 4 min | L1 unos segundos · L2 19 s · L3 no medido | Registros. **No comparables**: modelos distintos |
+| Coste / límites del plan usado | Se alcanzó el límite del plan tras tres laboratorios (impidió L4) | No se alcanzó ningún límite en L1 a L3 | Observación directa |
+| Privacidad: ¿qué datos envía? | No revisada (ajustes no consultados) | No revisada | — |
+| Facilidad de configuración | El cambio de nombre a «Grok Build» provocó confusión al instalar: se llegó a instalar la herramienta de línea de comandos `grok`, que no es el editor | Ya instalado en el IDE: sin configuración | Observación directa |
 
 ### 5.5 Conclusión
 
-**Pendiente de completar la ficha.** No se establece ninguna preferencia entre Cursor y Copilot sin datos. Los criterios con los que se decidirá, en orden: (1) cumplimiento del criterio de aceptación sin retoques, (2) facilidad para revisar el diff antes de aceptar, (3) calidad del contexto multi-archivo, (4) coste y privacidad.
+**En el cumplimiento del criterio de aceptación no hay diferencia**: ambos superan L1, L2 y L3 a la primera, sin retoques manuales declarados, y con `npm run check` en verde. En L1 y L3, cada uno incluyó detalles que el otro no (Copilot, el matiz del foco; Cursor, una descarga más defensiva).
+
+**No se establece preferencia entre Cursor y Copilot.** Los motivos: (1) los modelos son distintos, (2) cada laboratorio se hizo una vez, (3) L4 no se completó en Cursor y está pendiente en Copilot, (4) no se evaluaron MCP, privacidad ni la revisión de cambios. Los criterios con los que se decidiría, en orden, siguen siendo: (1) cumplimiento del criterio sin retoques, (2) facilidad para revisar el diff antes de aceptar, (3) calidad del contexto multi-archivo, (4) coste y privacidad.
+
+**Dato práctico**: lo que más pesó fue el **plan**, no la herramienta. El límite de uso agotado en Cursor impidió un laboratorio; Copilot, ya integrado en el IDE y sin límite alcanzado, fue más cómodo para una práctica corta.
