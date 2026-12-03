@@ -18,23 +18,30 @@ Include steps to reproduce, the affected version and the impact you observed. Yo
 
 | Measure | Where |
 |---------|-------|
-| User text is written with `textContent` / `.value`, never parsed as HTML (XSS) | `public/js/ui/view.js`, tested in `test/integration/app.test.js` |
-| Strict Content-Security-Policy (no inline scripts or styles, no third-party origins) | `vercel.json`, guarded by `test/integration/csp.test.js` and the canary |
-| `nosniff`, anti-framing, referrer and permissions headers | `vercel.json` |
-| Data read from LocalStorage is treated as untrusted and sanitised | `sanitizeTasks` in `public/js/domain/tasks.js` |
-| No backend, no cookies, no third-party requests, no secrets | — |
+| **Never trust the client**: strict validation at the network boundary (types, length, unknown fields rejected, prototype pollution ignored) | `server/src/validators/`, tested in `test/server/validators.test.js` and `api.test.js` |
+| User text is written with `textContent` / `.value`, never parsed as HTML (XSS); server error messages too | `public/js/ui/view.js`, tested in `test/integration/app.test.js` |
+| Strict Content-Security-Policy (no inline scripts or styles, no third-party origins) | `vercel.json`, applied by the server to every response, guarded by `test/integration/csp.test.js` and the canary |
+| `nosniff`, anti-framing, referrer and permissions headers; `X-Powered-By` removed | `vercel.json`, `server/src/app.js` |
+| **Errors never leak internals**: a 500 returns a fixed generic message; the stack trace only goes to the server log | `server/src/middlewares/error-handler.js` |
+| CORS **closed by default**; allowed origins are listed one by one (the `*` wildcard is rejected at startup) | `server/src/config/env.js`, `server/src/app.js` |
+| Rate limiting per client (429 with `Retry-After`), request body limited to 10 KB, `Content-Type` enforced | `server/src/middlewares/` |
+| Request bodies are **never logged** (they could contain personal data); client request ids are sanitised before reaching the logs | `server/src/middlewares/request-logger.js`, `request-id.js` |
+| Static files are served only from `public/`; dotfiles, `server/`, `package.json` and path traversal are blocked | tested in `test/server/api.test.js` |
+| Configuration only from environment variables; the server **refuses to start** on invalid configuration; `.env` is git-ignored and docker-ignored | `server/src/config/env.js`, `.gitignore`, `.dockerignore` |
+| Container runs **as non-root**, read-only filesystem, no Linux capabilities, `no-new-privileges`, memory and process limits | `Dockerfile`, `docker-compose.yml`, `scripts/container-smoke-test.sh` |
 | Repository scanned for personal paths and API keys on every test run | `test/docs/no-leaks.test.js` |
-| Dependencies pinned by `package-lock.json`; CI on Node 20 and 22 | `.github/workflows/ci.yml` |
+| Dependencies pinned by `package-lock.json`; CI on Node 20 and 22; **dependency audit blocks on high severity**; CodeQL; Dependabot | `.github/workflows/`, `.github/dependabot.yml` |
 
 ### Dependency audit
 
-- **Runtime dependencies: 0.** Production serves only static files, so `npm audit --omit=dev` reports 0 vulnerabilities.
-- Development tooling: `npm audit` reports **3 moderate** findings, all from `minimatch` ReDoS through `@modelcontextprotocol/server-filesystem` (a local MCP server used only during development). The fixed release requires Node 24 and this project supports Node 20, so it is a **documented, accepted risk**: exploiting it needs attacker-controlled glob patterns sent to a local stdio server. Revisit when the minimum Node version moves to 24.
+- **Runtime dependencies: 3** (`express`, `cors`, `dotenv`). `npm audit --omit=dev` reports **0 vulnerabilities**, and the CI blocks any high or critical finding in them.
+- Development tooling: `npm audit` reports moderate findings from `minimatch` ReDoS (through `@modelcontextprotocol/server-filesystem` and `nodemon`; both are development-only tools). The fixed releases require a newer Node than the project's minimum (Node 20), so it is a **documented, accepted risk**: exploiting it needs attacker-controlled glob patterns on a developer machine. Revisit when the minimum Node version moves.
 
 ### Known limits
 
-- Data lives in the browser (LocalStorage): anyone with access to that browser profile can read it. Do not store sensitive information.
-- HSTS is managed by the hosting platform and is not configured in this repository.
+- **No authentication or authorisation yet**: anyone who can reach the API can read and change every task. Do not expose it to the internet as is.
+- Data lives **in the server's memory** and is lost on restart; the rate limiter is also per process.
+- The server speaks plain HTTP; TLS and HSTS are expected to be handled by the platform (reverse proxy, load balancer, hosting).
 
 ## Español
 
@@ -50,14 +57,15 @@ Incluye los pasos para reproducirlo, la versión afectada y el impacto observado
 
 ### Diseño de seguridad
 
-Ver la tabla de la sección en inglés: texto de usuario con `textContent`, CSP estricta, cabeceras de seguridad, datos de LocalStorage tratados como no fiables, sin backend ni secretos, escáner de fugas en los tests y CI en Node 20 y 22.
+Ver la tabla de la sección en inglés: **no confiar nunca en el cliente** (validación estricta en la frontera de red), texto de usuario con `textContent`, CSP estricta y cabeceras de seguridad en todas las respuestas, **errores que no filtran detalles internos** (el 500 es genérico y la traza solo va al log), CORS cerrado por defecto, límite de peticiones y de tamaño del cuerpo, cuerpos de peticiones que nunca se registran, archivos estáticos solo desde `public/`, configuración solo por variables de entorno (el servidor se niega a arrancar si es inválida), contenedor sin root y con el sistema de archivos de solo lectura, escáner de fugas en los tests, y CI con auditoría de dependencias que bloquea, CodeQL y Dependabot.
 
 ### Auditoría de dependencias
 
-- **Dependencias de ejecución: 0.** Producción solo sirve archivos estáticos: `npm audit --omit=dev` da 0 vulnerabilidades.
-- Herramientas de desarrollo: `npm audit` da **3 moderadas**, todas por `minimatch` a través de `@modelcontextprotocol/server-filesystem` (servidor MCP local, solo para desarrollo). La versión corregida exige Node 24 y el proyecto soporta Node 20, así que es un **riesgo documentado y aceptado**. Se revisará al subir la versión mínima de Node a 24.
+- **Dependencias de ejecución: 3** (`express`, `cors`, `dotenv`). `npm audit --omit=dev` da **0 vulnerabilidades** y el CI bloquea cualquier hallazgo alto o crítico en ellas.
+- Herramientas de desarrollo: `npm audit` da hallazgos de gravedad moderada por `minimatch` (a través del servidor MCP de desarrollo y de `nodemon`, solo para desarrollo). Las versiones corregidas exigen un Node más reciente que el mínimo del proyecto (Node 20), así que es un **riesgo documentado y aceptado**. Se revisará al subir la versión mínima de Node.
 
 ### Límites conocidos
 
-- Los datos viven en el navegador (LocalStorage): cualquiera con acceso a ese perfil puede leerlos. No guardes información sensible.
-- HSTS lo gestiona la plataforma de despliegue y no se configura en este repositorio.
+- **Todavía no hay autenticación ni autorización**: cualquiera que alcance la API puede leer y modificar todas las tareas. No la expongas a internet tal cual.
+- Los datos viven **en la memoria del servidor** y se pierden al reiniciar; el limitador de peticiones también es por proceso.
+- El servidor habla HTTP sin cifrar; se espera que TLS y HSTS los gestione la plataforma (proxy inverso, balanceador, alojamiento).

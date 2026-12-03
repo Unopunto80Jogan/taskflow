@@ -162,7 +162,7 @@ Al revisar la seguridad se comprobó que el despliegue **no enviaba ninguna cabe
 
 **Cómo se verificó** (la política solo sirve si no rompe la aplicación):
 
-1. `npm run serve:prod` ([`tools/quality/serve-with-headers.mjs`](../../tools/quality/serve-with-headers.mjs)) sirve `public/` con **las mismas cabeceras que producción**, leídas de `vercel.json`. Está probado, incluido el intento de *path traversal* (6 tests).
+1. En esta fase, `npm run serve:prod` (`tools/quality/serve-with-headers.mjs`, retirado en la v3.0.0 y sustituido por `npm start`, que aplica las mismas cabeceras desde el servidor Express) servía `public/` con **las mismas cabeceras que producción**, leídas de `vercel.json`. Está probado, incluido el intento de *path traversal* (6 tests).
 2. En Chrome real con esas cabeceras: la aplicación funciona completa (estilos, alta, edición, búsqueda, persistencia) y el navegador **bloquea** lo que debe. Eventos `securitypolicyviolation` reales, todos con `disposition: "enforce"`:
 
 ```text
