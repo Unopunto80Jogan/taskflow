@@ -1,9 +1,9 @@
 {
   "name": "taskflow",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "TaskFlow: a dependency-free task manager (vanilla JavaScript, Tailwind CSS, LocalStorage) with layered architecture, 200+ tests, strict CSP and CI/CD.",
+  "description": "TaskFlow: gestor de tareas con API REST (Node.js + Express) y frontend en HTML, CSS, JavaScript y Tailwind",
   "keywords": [
     "todo",
     "task-manager",
@@ -29,34 +29,40 @@
     "node": ">=20.11"
   },
   "scripts": {
+    "start": "node server/src/index.js",
+    "server:dev": "npm run dev -w server",
     "build": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --minify",
     "dev": "tailwindcss -c tailwind.config.cjs -i ./src/input.css -o ./public/css/output.css --watch",
-    "test": "node tools/quality/run-tests.mjs test/unit test/integration test/ai test/docs test/mcp test/tools",
-    "serve": "serve public -l 3000",
+    "test": "node tools/quality/run-tests.mjs test/unit test/integration test/server test/ai test/docs test/mcp test/tools",
+    "test:unit": "node tools/quality/run-tests.mjs test/unit",
+    "test:integration": "node tools/quality/run-tests.mjs test/integration",
+    "test:server": "node tools/quality/run-tests.mjs test/server",
+    "test:canary": "node tools/quality/run-tests.mjs test/canary",
+    "test:coverage": "node tools/quality/run-tests.mjs --coverage test/unit test/integration test/server",
+    "quality:mutation": "node tools/quality/mutation-smoke.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "mcp:verify": "node tools/mcp/verify-filesystem.mjs",
     "ai:dry": "node tools/ai-compare/run-openai.mjs --dry-run",
     "ai:run": "node tools/ai-compare/run-openai.mjs",
     "ai:score": "node tools/ai-compare/score.mjs",
-    "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json",
-    "test:unit": "node tools/quality/run-tests.mjs test/unit",
-    "test:integration": "node tools/quality/run-tests.mjs test/integration",
-    "test:canary": "node tools/quality/run-tests.mjs test/canary",
-    "test:coverage": "node tools/quality/run-tests.mjs --coverage test/unit test/integration",
-    "quality:mutation": "node tools/quality/mutation-smoke.mjs",
-    "mcp:verify": "node tools/mcp/verify-filesystem.mjs",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "ai:experiment": "node tools/ai-compare/run-experiment.mjs",
-    "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run",
-    "serve:prod": "node tools/quality/serve-with-headers.mjs"
+    "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@modelcontextprotocol/server-filesystem": "^2025.8.21",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20.19.43",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
     "jsdom": "^24.1.3",
-    "serve": "^14.2.8",
     "tailwindcss": "3.4.17",
     "typescript": "^5.9.3"
-  }
+  },
+  "workspaces": [
+    "server"
+  ]
 }
