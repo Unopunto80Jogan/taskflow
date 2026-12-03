@@ -1,20 +1,21 @@
 // Composición de la aplicación: conecta el estado, la vista y los eventos del usuario.
+import { createApiClient } from "./api/client.js";
 import { ValidationError } from "./domain/validation.js";
-import { createStorage } from "./infra/storage.js";
 import { createStore } from "./state/store.js";
 import { createView } from "./ui/view.js";
 
 /**
- * Arranca TaskFlow sobre un documento. Todo es inyectable para poder probarlo con jsdom.
+ * Arranca TaskFlow sobre un documento. Todo es inyectable para poder probarlo con jsdom y sin red real.
  * @param {object} [options]
  * @param {Document} [options.document] Por defecto, el documento del navegador.
- * @param {import("./infra/storage.js").TaskStorage} [options.storage] Por defecto, LocalStorage.
- * @param {import("./domain/tasks.js").Deps} [options.deps] Id y reloj inyectables.
+ * @param {import("./api/client.js").ApiClient} [options.api] Cliente de la API; por defecto, el que apunta a `/api/v1`.
+ * @returns {{ store: ReturnType<typeof createStore>, view: ReturnType<typeof createView>, ready: Promise<boolean> }}
+ * `ready` se resuelve cuando termina la carga inicial (con `true` si salió bien).
  */
-export function initApp({ document: doc = globalThis.document, storage = createStorage(), deps } = {}) {
-  const store = createStore({ storage, deps });
+export function initApp({ document: doc = globalThis.document, api = createApiClient() } = {}) {
+  const store = createStore({ api });
   const view = createView(doc);
-  const { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton } = view.elements;
+  const { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton, retryButton, dismissErrorButton } = view.elements;
 
   // El estado manda: cada cambio vuelve a dibujar la pantalla.
   store.subscribe(view.render);
@@ -23,13 +24,16 @@ export function initApp({ document: doc = globalThis.document, storage = createS
   /** Id de la fila (<li>) a la que pertenece un elemento, o undefined. */
   const rowId = (/** @type {Element | null} */ element) => element?.closest("li")?.dataset.id;
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (store.getState().busy) return; // defensa en profundidad: el botón ya está desactivado, pero un envío programático podría saltárselo
     const { title, priority } = view.readForm();
     try {
-      store.addTask(title, priority);
-      view.clearError();
-      view.resetForm();
+      // La validación del título se hace aquí, sin red; el servidor vuelve a validar (nunca se confía en el cliente).
+      if (await store.addTask(title, priority)) {
+        view.clearError();
+        view.resetForm();
+      }
     } catch (error) {
       if (!(error instanceof ValidationError)) throw error; // un fallo inesperado no se disfraza de error de formulario
       view.showError(error.message);
@@ -37,16 +41,16 @@ export function initApp({ document: doc = globalThis.document, storage = createS
   });
 
   // Delegación de eventos: un único listener por tipo atiende a todas las tareas, también a las futuras.
-  list.addEventListener("change", (event) => {
+  list.addEventListener("change", async (event) => {
     const target = /** @type {HTMLElement} */ (event.target);
     if (!target.matches(".task-check")) return;
     const id = rowId(target);
     if (!id) return;
-    store.toggleTask(id);
+    await store.toggleTask(id);
     view.focusTask(id, ".task-check"); // la lista se redibuja: devolvemos el foco para no perder el sitio con el teclado
   });
 
-  list.addEventListener("click", (event) => {
+  list.addEventListener("click", async (event) => {
     const target = /** @type {HTMLElement} */ (event.target);
 
     const editButton = target.closest(".task-edit");
@@ -68,20 +72,19 @@ export function initApp({ document: doc = globalThis.document, storage = createS
     const deleteButton = target.closest(".task-delete");
     const id = rowId(deleteButton);
     if (!id) return;
-    store.removeTask(id);
+    await store.removeTask(id);
     view.focusAfterRemove();
   });
 
   // El evento submit del editor sube hasta la lista (burbujea), así que también se delega.
-  list.addEventListener("submit", (event) => {
+  list.addEventListener("submit", async (event) => {
     const target = /** @type {HTMLElement} */ (event.target);
     if (!target.matches(".task-edit-form")) return;
     event.preventDefault();
     const edit = view.readEditForm();
     if (!edit) return;
     try {
-      store.saveEdit(edit.id, { title: edit.title, priority: edit.priority });
-      view.focusTask(edit.id, ".task-edit");
+      if (await store.saveEdit(edit.id, { title: edit.title, priority: edit.priority })) view.focusTask(edit.id, ".task-edit");
     } catch (error) {
       if (!(error instanceof ValidationError)) throw error;
       view.showEditError(error.message);
@@ -110,6 +113,11 @@ export function initApp({ document: doc = globalThis.document, storage = createS
   });
 
   clearButton.addEventListener("click", () => store.clearCompleted());
+  retryButton.addEventListener("click", () => store.load());
+  dismissErrorButton.addEventListener("click", () => store.dismissError());
 
-  return { store, view };
+  // Carga inicial: pide las tareas al servidor.
+  const ready = store.load();
+
+  return { store, view, ready };
 }

@@ -1,21 +1,14 @@
 // Estado de la aplicación: única fuente de verdad. Sin DOM. Notifica a los suscriptores en cada cambio.
-import {
-  DEFAULT_CRITERIA,
-  clearCompleted,
-  createTask,
-  isStatusFilter,
-  removeTask,
-  sanitizeTasks,
-  toggleTask,
-  updateTask,
-} from "../domain/tasks.js";
-import { MAX_TITLE_LENGTH, isPriority } from "../domain/validation.js";
+// La verdad de los DATOS está en el servidor: cada operación espera su confirmación antes de cambiar el estado
+// (actualización "pesimista"). Mientras tanto la interfaz muestra `busy`; si falla, conserva lo que había y muestra `error`.
+import { DEFAULT_CRITERIA, isStatusFilter, isTask, sanitizeTasks } from "../domain/tasks.js";
+import { MAX_TITLE_LENGTH, ValidationError, isPriority, normalizePriority, validateTitle } from "../domain/validation.js";
+import { ApiError } from "../api/client.js";
 
 /** @typedef {import("../domain/tasks.js").Task} Task */
 /** @typedef {import("../domain/tasks.js").StatusFilter} StatusFilter */
 /** @typedef {import("../domain/tasks.js").PriorityFilter} PriorityFilter */
-/** @typedef {import("../domain/tasks.js").Deps} Deps */
-/** @typedef {import("../infra/storage.js").TaskStorage} TaskStorage */
+/** @typedef {import("../api/client.js").ApiClient} ApiClient */
 
 /**
  * Criterios de filtrado activos.
@@ -26,9 +19,19 @@ import { MAX_TITLE_LENGTH, isPriority } from "../domain/validation.js";
  */
 
 /**
+ * Error de red que se muestra al usuario.
+ * @typedef {object} NetworkError
+ * @property {string} message Texto apto para enseñar.
+ * @property {boolean} retryable Si tiene sentido ofrecer "Reintentar".
+ */
+
+/**
  * Estado completo de la aplicación. Se trata como inmutable: cada cambio crea un objeto nuevo.
  * @typedef {object} State
- * @property {readonly Task[]} tasks Todas las tareas (la más reciente primero).
+ * @property {readonly Task[]} tasks Todas las tareas (la más reciente primero), tal como las confirmó el servidor.
+ * @property {"idle" | "loading" | "ready" | "error"} status Carga inicial: idle (sin pedir), loading, ready o error.
+ * @property {boolean} busy Hay operaciones de escritura en curso.
+ * @property {NetworkError | null} error Último fallo de red, o `null`.
  * @property {ActiveCriteria} criteria Filtros activos (se aplican todos a la vez).
  * @property {string | null} editingId Id de la tarea que se está editando, o `null`.
  * @property {string | null} lastAddedId Id de la tarea recién creada (para animarla); `null` en otro caso.
@@ -39,24 +42,34 @@ import { MAX_TITLE_LENGTH, isPriority } from "../domain/validation.js";
 /**
  * Crea el almacén de estado.
  * @param {object} options
- * @param {TaskStorage} options.storage Persistencia.
- * @param {Deps} [options.deps] Dependencias inyectables (id y reloj) para tests.
+ * @param {ApiClient} options.api Cliente de la API.
  */
-export function createStore({ storage, deps = {} }) {
+export function createStore({ api }) {
   /** @type {Readonly<State>} */
-  let state = { tasks: sanitizeTasks(storage.load()), criteria: { ...DEFAULT_CRITERIA }, editingId: null, lastAddedId: null };
+  let state = {
+    tasks: [],
+    status: "idle",
+    busy: false,
+    error: null,
+    criteria: { ...DEFAULT_CRITERIA },
+    editingId: null,
+    lastAddedId: null,
+  };
   /** @type {Set<Listener>} */
   const listeners = new Set();
 
-  /**
-   * Aplica un cambio parcial, persiste si cambiaron las tareas y avisa a los suscriptores.
-   * @param {Partial<State>} patch
-   */
+  /** @param {Partial<State>} patch */
   function setState(patch) {
-    const previous = state;
     state = { ...state, ...patch };
-    if (state.tasks !== previous.tasks) storage.save(state.tasks);
-    for (const listener of listeners) listener(state);
+    for (const listener of listeners) {
+      // Un suscriptor roto (por ejemplo, un fallo al dibujar) no puede romper el almacén: si la excepción subiera,
+      // el contador de operaciones en curso quedaría atascado y el resto de suscriptores no se enteraría del cambio.
+      try {
+        listener(state);
+      } catch (error) {
+        console.error("Error en un suscriptor del estado:", error);
+      }
+    }
   }
 
   /**
@@ -66,6 +79,84 @@ export function createStore({ storage, deps = {} }) {
   function setCriteria(change) {
     setState({ criteria: { ...state.criteria, ...change }, editingId: null, lastAddedId: null });
   }
+
+  // --- Operaciones de escritura EN SERIE ---------------------------------------------------------
+  // Dos clics rápidos no deben cruzarse en la red: cada operación espera a que termine la anterior.
+  let chain = Promise.resolve();
+  let pending = 0;
+
+  /**
+   * @template T
+   * @param {() => Promise<T>} operation
+   * @returns {Promise<T>}
+   */
+  function enqueue(operation) {
+    pending += 1;
+    setState({ busy: true });
+    const run = chain.then(operation);
+    // La cadena sigue aunque una operación falle (el fallo ya lo gestiona quien la encoló).
+    chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run.finally(() => {
+      pending -= 1;
+      if (pending === 0) setState({ busy: false });
+    });
+  }
+
+  /** Convierte cualquier fallo en el error que se muestra. @param {unknown} error @returns {NetworkError} */
+  function toNetworkError(error) {
+    if (error instanceof ApiError) return { message: error.message, retryable: error.retryable };
+    // Un fallo inesperado (un bug) no se disfraza de problema de red, pero tampoco rompe la interfaz.
+    return { message: "Ha ocurrido un error inesperado. Recarga la página e inténtalo de nuevo.", retryable: false };
+  }
+
+  /**
+   * Valida lo que devuelve el servidor: la red también es entrada no fiable.
+   * @param {unknown} data
+   * @returns {Task}
+   */
+  function asTask(data) {
+    if (!isTask(data)) throw new ApiError("El servidor ha enviado una tarea con un formato que no se entiende.", { status: 200, code: "INVALID_RESPONSE" });
+    return data;
+  }
+
+  /**
+   * Ejecuta una operación de escritura: pone `error` a null al empezar y, si falla, lo guarda en el estado.
+   * Devuelve `true` si salió bien. Un 404 significa que la tarea ya no existe (otra pestaña, otro cliente): se recarga la lista.
+   * @param {() => Promise<Partial<State>>} operation Devuelve el cambio de estado a aplicar si sale bien.
+   * @returns {Promise<boolean>}
+   */
+  function mutate(operation) {
+    return enqueue(async () => {
+      setState({ error: null });
+      try {
+        setState(await operation());
+        return true;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          setState({ error: { message: "Esa tarea ya no existe. Se ha actualizado la lista.", retryable: false }, editingId: null });
+          await refresh();
+          return false;
+        }
+        setState({ error: toNetworkError(error) });
+        return false;
+      }
+    });
+  }
+
+  /** Vuelve a pedir la lista sin mostrar el estado de carga (se usa para resincronizar). */
+  async function refresh() {
+    try {
+      setState({ tasks: sanitizeTasks(await api.listTasks()) });
+    } catch (error) {
+      setState({ error: toNetworkError(error) });
+    }
+  }
+
+  /** @param {Task} updated @returns {readonly Task[]} */
+  const replaceTask = (updated) => state.tasks.map((task) => (task.id === updated.id ? updated : task));
 
   return {
     /** @returns {Readonly<State>} */
@@ -83,33 +174,75 @@ export function createStore({ storage, deps = {} }) {
       };
     },
 
+    /** Resuelve cuando no queda ninguna operación de escritura en curso (útil en tests y para ordenar el foco). */
+    async idle() {
+      let current;
+      do {
+        current = chain;
+        await current;
+      } while (current !== chain);
+    },
+
     /**
-     * Añade una tarea al principio de la lista.
+     * Carga inicial (o reintento): muestra el estado de carga y, según el resultado, `ready` o `error`.
+     * @returns {Promise<boolean>}
+     */
+    async load() {
+      setState({ status: "loading", error: null });
+      try {
+        setState({ tasks: sanitizeTasks(await api.listTasks()), status: "ready" });
+        return true;
+      } catch (error) {
+        setState({ status: "error", error: toNetworkError(error) });
+        return false;
+      }
+    },
+
+    /** Cierra el aviso de error. */
+    dismissError() {
+      if (state.error) setState({ error: null });
+    },
+
+    /**
+     * Añade una tarea (la crea el servidor y se pone la primera de la lista).
      * @param {unknown} title
      * @param {unknown} [priority]
-     * @returns {Task} La tarea creada.
-     * @throws {import("../domain/validation.js").ValidationError} Si el título no es válido (el estado no cambia).
+     * @returns {Promise<boolean>} `true` si se creó.
+     * @throws {ValidationError} Si el título no es válido: se avisa SIN llamar a la red y el estado no cambia.
      */
     addTask(title, priority) {
-      const task = createTask(title, priority, deps);
-      setState({ tasks: [task, ...state.tasks], lastAddedId: task.id });
-      return task;
+      const checked = validateTitle(title);
+      if (!checked.ok) throw new ValidationError(checked.error);
+      const body = { title: checked.value, priority: normalizePriority(priority) };
+      return mutate(async () => {
+        const task = asTask(await api.createTask(body));
+        return { tasks: [task, ...state.tasks.filter((t) => t.id !== task.id)], lastAddedId: task.id };
+      });
     },
 
-    /** @param {string} id */
+    /** @param {string} id @returns {Promise<boolean>} */
     toggleTask(id) {
-      setState({ tasks: toggleTask(state.tasks, id), lastAddedId: null });
+      const current = state.tasks.find((task) => task.id === id);
+      if (!current) return Promise.resolve(false);
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, { completed: !current.completed }))), lastAddedId: null }));
     },
 
-    /** @param {string} id */
+    /** @param {string} id @returns {Promise<boolean>} */
     removeTask(id) {
-      setState({ tasks: removeTask(state.tasks, id), editingId: state.editingId === id ? null : state.editingId, lastAddedId: null });
+      return mutate(async () => {
+        await api.deleteTask(id);
+        return { tasks: state.tasks.filter((task) => task.id !== id), editingId: state.editingId === id ? null : state.editingId, lastAddedId: null };
+      });
     },
 
+    /** @returns {Promise<boolean>} */
     clearCompleted() {
-      const tasks = clearCompleted(state.tasks);
-      const stillEditing = state.editingId !== null && tasks.some((task) => task.id === state.editingId);
-      setState({ tasks, editingId: stillEditing ? state.editingId : null, lastAddedId: null });
+      return mutate(async () => {
+        await api.clearCompleted();
+        const tasks = state.tasks.filter((task) => !task.completed);
+        const stillEditing = state.editingId !== null && tasks.some((task) => task.id === state.editingId);
+        return { tasks, editingId: stillEditing ? state.editingId : null, lastAddedId: null };
+      });
     },
 
     /**
@@ -128,10 +261,22 @@ export function createStore({ storage, deps = {} }) {
      * Guarda los cambios de la tarea en edición y cierra el editor.
      * @param {string} id
      * @param {{ title?: unknown, priority?: unknown }} changes
-     * @throws {import("../domain/validation.js").ValidationError} Si no son válidos: el estado no cambia y el editor sigue abierto.
+     * @returns {Promise<boolean>}
+     * @throws {ValidationError} Si no son válidos: no se llama a la red y el editor sigue abierto.
      */
     saveEdit(id, changes) {
-      setState({ tasks: updateTask(state.tasks, id, changes), editingId: null, lastAddedId: null });
+      /** @type {{ title?: string, priority?: string }} */
+      const body = {};
+      if ("title" in changes) {
+        const checked = validateTitle(changes.title);
+        if (!checked.ok) throw new ValidationError(checked.error);
+        body.title = checked.value;
+      }
+      if ("priority" in changes) {
+        if (!isPriority(changes.priority)) throw new ValidationError("La prioridad no es válida.");
+        body.priority = changes.priority;
+      }
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, body))), editingId: null, lastAddedId: null }));
     },
 
     /**

@@ -1,5 +1,7 @@
-// Lógica pura de tareas: no usa el DOM ni LocalStorage y NINGUNA función muta sus argumentos.
-import { DEFAULT_PRIORITY, MAX_TITLE_LENGTH, ValidationError, isPriority, normalizePriority, validateTitle } from "./validation.js";
+// Lógica pura de tareas en el CLIENTE: filtrado, búsqueda, estadísticas y saneado de datos externos.
+// Las reglas de escritura (crear, completar, editar, borrar) viven en el servidor; aquí nada usa el DOM ni la red
+// y NINGUNA función muta sus argumentos.
+import { MAX_TITLE_LENGTH, isPriority } from "./validation.js";
 
 /** @typedef {import("./validation.js").Priority} Priority */
 
@@ -24,13 +26,6 @@ import { DEFAULT_PRIORITY, MAX_TITLE_LENGTH, ValidationError, isPriority, normal
  * @property {number} progress Porcentaje de completadas, entero de 0 a 100.
  */
 
-/**
- * Dependencias inyectables para que la creación sea determinista en los tests.
- * @typedef {object} Deps
- * @property {() => string} [generateId] Generador de identificadores.
- * @property {() => number} [now] Reloj, en milisegundos.
- */
-
 /** Filtros de estado válidos. */
 export const STATUS_FILTERS = Object.freeze(/** @type {const} */ (["all", "pending", "completed"]));
 
@@ -41,61 +36,6 @@ export const STATUS_FILTERS = Object.freeze(/** @type {const} */ (["all", "pendi
  */
 export function isStatusFilter(value) {
   return typeof value === "string" && STATUS_FILTERS.includes(/** @type {StatusFilter} */ (value));
-}
-
-/** @returns {string} Un identificador único. */
-function defaultId() {
-  return globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-/**
- * Crea una tarea nueva.
- * @param {unknown} title Título introducido (se normaliza y valida).
- * @param {unknown} [priority] Prioridad; si no es válida se usa la prioridad por defecto.
- * @param {Deps} [deps] Dependencias inyectables (solo para tests).
- * @returns {Task}
- * @throws {ValidationError} Si el título está vacío o supera la longitud máxima.
- */
-export function createTask(title, priority = DEFAULT_PRIORITY, deps = {}) {
-  const result = validateTitle(title);
-  if (!result.ok) throw new ValidationError(result.error);
-  const { generateId = defaultId, now = Date.now } = deps;
-  return {
-    id: generateId(),
-    title: result.value,
-    completed: false,
-    priority: normalizePriority(priority),
-    createdAt: now(),
-  };
-}
-
-/**
- * Invierte el estado completado de una tarea. Si el id no existe, devuelve una copia sin cambios.
- * @param {readonly Task[]} tasks
- * @param {string} id
- * @returns {Task[]} Array nuevo; el original no se modifica.
- */
-export function toggleTask(tasks, id) {
-  return tasks.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task));
-}
-
-/**
- * Elimina una tarea. Si el id no existe, devuelve una copia sin cambios.
- * @param {readonly Task[]} tasks
- * @param {string} id
- * @returns {Task[]} Array nuevo; el original no se modifica.
- */
-export function removeTask(tasks, id) {
-  return tasks.filter((task) => task.id !== id);
-}
-
-/**
- * Elimina todas las tareas completadas.
- * @param {readonly Task[]} tasks
- * @returns {Task[]} Array nuevo; el original no se modifica.
- */
-export function clearCompleted(tasks) {
-  return tasks.filter((task) => !task.completed);
 }
 
 /** @typedef {"all" | Priority} PriorityFilter */
@@ -163,28 +103,6 @@ export function filterTasks(tasks, criteria = {}) {
  */
 export function hasActiveCriteria(criteria) {
   return (criteria.status ?? "all") !== "all" || (criteria.priority ?? "all") !== "all" || normalizeSearchText(criteria.query) !== "";
-}
-
-/**
- * Edita el título y/o la prioridad de una tarea. Si el id no existe, devuelve una copia sin cambios.
- * @param {readonly Task[]} tasks
- * @param {string} id
- * @param {{ title?: unknown, priority?: unknown }} changes Solo se aplican las propiedades presentes.
- * @returns {Task[]} Array nuevo; el original no se modifica.
- * @throws {ValidationError} Si el título nuevo no es válido o la prioridad no existe (no se cambia nada).
- */
-export function updateTask(tasks, id, changes) {
-  /** @type {string | undefined} */
-  let title;
-  if ("title" in changes) {
-    const result = validateTitle(changes.title);
-    if (!result.ok) throw new ValidationError(result.error);
-    title = result.value;
-  }
-  if ("priority" in changes && !isPriority(changes.priority)) throw new ValidationError("La prioridad no es válida.");
-  const priority = "priority" in changes ? /** @type {Priority} */ (changes.priority) : undefined;
-
-  return tasks.map((task) => (task.id === id ? { ...task, title: title ?? task.title, priority: priority ?? task.priority } : task));
 }
 
 /**
