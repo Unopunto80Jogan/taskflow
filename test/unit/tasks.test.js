@@ -4,6 +4,7 @@ import {
   DEFAULT_CRITERIA,
   clearCompleted,
   createTask,
+  exportTasks,
   filterTasks,
   getStats,
   hasActiveCriteria,
@@ -199,6 +200,44 @@ test("getStats con lista vacía no divide entre cero (regresión del fallo B1.2)
 test("getStats calcula totales y porcentaje redondeado", () => {
   assert.deepEqual(getStats([make({ completed: true }), make(), make(), make()]), { total: 4, completed: 1, pending: 3, progress: 25 });
   assert.equal(getStats([make({ completed: true }), make({ completed: true }), make()]).progress, 67);
+});
+
+// ---------------------------------------------------------------- exportación
+test("exportTasks serializa la lista vacía como un array JSON", () => {
+  assert.equal(exportTasks([]), "[]");
+});
+
+test("exportTasks formatea el JSON con los campos del modelo, en orden y con indentación", () => {
+  const json = exportTasks([make({ id: "a", title: 'Pan "integral"', completed: true, priority: "low", createdAt: 5 })]);
+  assert.equal(
+    json,
+    `[
+  {
+    "id": "a",
+    "title": "Pan \\"integral\\"",
+    "completed": true,
+    "priority": "low",
+    "createdAt": 5
+  }
+]`
+  );
+});
+
+test("exportTasks no muta la entrada, conserva el orden y omite propiedades ajenas", () => {
+  const tasks = Object.freeze([
+    Object.freeze({ ...make({ id: "a", title: "Uno" }), extra: "no" }),
+    Object.freeze(make({ id: "b", title: "Dos", completed: true, priority: "high", createdAt: 9 })),
+  ]);
+  const exported = JSON.parse(exportTasks(tasks));
+  assert.deepEqual(exported, [
+    { id: "a", title: "Uno", completed: false, priority: "medium", createdAt: 1 },
+    { id: "b", title: "Dos", completed: true, priority: "high", createdAt: 9 },
+  ]);
+  assert.equal(tasks[0].extra, "no");
+  assert.deepEqual(sanitizeTasks(exported), [
+    make({ id: "a", title: "Uno" }),
+    make({ id: "b", title: "Dos", completed: true, priority: "high", createdAt: 9 }),
+  ]);
 });
 
 // ---------------------------------------------------------------- datos no fiables

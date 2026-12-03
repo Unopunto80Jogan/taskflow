@@ -1,8 +1,30 @@
 // Composición de la aplicación: conecta el estado, la vista y los eventos del usuario.
+import { exportTasks } from "./domain/tasks.js";
 import { ValidationError } from "./domain/validation.js";
 import { createStorage } from "./infra/storage.js";
 import { createStore } from "./state/store.js";
 import { createView } from "./ui/view.js";
+
+/**
+ * Descarga un texto como archivo. El enlace es temporal y no interpreta el contenido como HTML.
+ * @param {Document} doc
+ * @param {string} filename
+ * @param {string} contents
+ */
+function downloadJson(doc, filename, contents) {
+  const view = doc.defaultView;
+  if (!view) throw new Error("El documento no tiene ventana.");
+  const url = view.URL.createObjectURL(new view.Blob([contents], { type: "application/json" }));
+  const link = doc.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.hidden = true;
+  doc.body.append(link);
+  link.click();
+  link.remove();
+  // La descarga arranca de forma asíncrona: revocar al instante deja el archivo vacío.
+  view.setTimeout(() => view.URL.revokeObjectURL(url), 1000);
+}
 
 /**
  * Arranca TaskFlow sobre un documento. Todo es inyectable para poder probarlo con jsdom.
@@ -110,6 +132,11 @@ export function initApp({ document: doc = globalThis.document, storage = createS
   });
 
   clearButton.addEventListener("click", () => store.clearCompleted());
+
+  // Exporta todas las tareas guardadas, no solo las que deja ver el filtro.
+  const exportButton = doc.querySelector("#export-json");
+  if (!exportButton) throw new Error("Falta el elemento #export-json en la página.");
+  exportButton.addEventListener("click", () => downloadJson(doc, "tasks.json", exportTasks(store.getState().tasks)));
 
   return { store, view };
 }

@@ -176,6 +176,55 @@ test("Borrar completadas elimina solo las completadas", (t) => {
   assert.deepEqual(titles(), ["a"]);
 });
 
+test("Exportar JSON descarga todas las tareas, también las ocultas por el filtro", async (t) => {
+  const { dom, $, add } = setup(t);
+  add("Comprar pan", "low");
+  add("Estudiar", "high");
+  $(".task-check").click();
+  $('[data-filter="pending"]').click();
+
+  const win = dom.window;
+  /** @type {Map<string, Blob>} */
+  const blobs = new Map();
+  let n = 0;
+  win.URL.createObjectURL = (blob) => {
+    const url = `blob:http://localhost/${++n}`;
+    blobs.set(url, blob);
+    return url;
+  };
+  win.URL.revokeObjectURL = () => {};
+  /** @type {{ href: string, download: string } | undefined} */
+  let clicked;
+  const proto = win.HTMLAnchorElement.prototype;
+  const originalClick = proto.click;
+  proto.click = function () {
+    clicked = { href: this.getAttribute("href") ?? this.href, download: this.download };
+  };
+  t.after(() => {
+    proto.click = originalClick;
+  });
+
+  $("#export-json").click();
+  assert.ok(clicked, "el botón no inició la descarga");
+  assert.equal(clicked.download, "tasks.json");
+  const blob = blobs.get(clicked.href);
+  assert.ok(blob, "no se creó el archivo");
+  const text = await new Promise((resolve, reject) => {
+    const reader = new win.FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+  const data = JSON.parse(text);
+  assert.deepEqual(
+    data.map((task) => ({ title: task.title, priority: task.priority, completed: task.completed })),
+    [
+      { title: "Estudiar", priority: "high", completed: true },
+      { title: "Comprar pan", priority: "low", completed: false },
+    ]
+  );
+});
+
 test("persistencia: al volver a abrir la app se recuperan las tareas guardadas", (t) => {
   const backend = memoryBackend();
   const first = setup(t, { backend });

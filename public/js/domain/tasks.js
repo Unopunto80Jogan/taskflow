@@ -210,6 +210,23 @@ export function getStats(tasks) {
 }
 
 /**
+ * Serializa una lista de tareas a JSON (indentado con 2 espacios) para descargarla.
+ * Solo incluye los campos del modelo: las propiedades ajenas no salen en el archivo.
+ * @param {readonly Task[]} tasks
+ * @returns {string}
+ */
+export function exportTasks(tasks) {
+  const snapshot = tasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    completed: task.completed,
+    priority: task.priority,
+    createdAt: task.createdAt,
+  }));
+  return JSON.stringify(snapshot, null, 2);
+}
+
+/**
  * Comprueba que un valor desconocido (por ejemplo, leído de LocalStorage) tiene forma de tarea.
  * @param {unknown} value
  * @returns {value is Task}
