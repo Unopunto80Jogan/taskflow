@@ -10,7 +10,7 @@ Instalar y explorar Cursor, usar su chat contextual, la edición inline y el mod
 |----------|--------|
 | Configuración del proyecto para Cursor (`.cursor/rules/taskflow.mdc`, `.cursorignore`) | Preparada y versionada |
 | Guía y laboratorios con criterios de aceptación verificables | Preparados (apartado 6) |
-| **Uso real de Cursor y registro de evidencias** | **Pendiente: se realiza en el equipo local** (apartado 7) |
+| **Uso real de Cursor y registro de evidencias** | Completado para L1 a L3 con capturas; L4 no realizado por límite de uso (apartado 7) |
 | Atajos de teclado | **No verificados** contra la documentación oficial (apartado 2.1) |
 
 ### 2.1 Qué no se pudo verificar

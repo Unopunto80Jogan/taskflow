@@ -25,10 +25,10 @@ Documentación de la Fase 2: integración de herramientas de inteligencia artifi
 | Paso | Documento | Estado |
 |------|-----------|--------|
 | 1 | Estructura de docs/ai | Completado |
-| 2 | 01-comparativa-asistentes y 03-prompts | Banco de pruebas y columna de Claude completados. **Columna de ChatGPT pendiente** (requiere una clave de API) |
-| 3 | 02-flujo-cursor | Guía, reglas de proyecto y laboratorios preparados. **Uso real de Cursor y evidencias pendientes** |
-| 4 | 04-refactorizacion-y-mcp | Refactorización, validaciones, JSDoc, calidad (tests, mutación, canary, CI) y MCP verificados. **Uso del MCP dentro de Cursor pendiente** |
-| 5 | 05-prompt-engineering y 06-reflexion | Ampliación de TaskFlow (filtro por prioridad, búsqueda, edición), banco de experimentos y reflexión completados. **Pendientes**: resultados con la API de ChatGPT, solución manual sin IA y comparación con GitHub Copilot |
+| 2 | 01-comparativa-asistentes y 03-prompts | Banco de pruebas completado y ejecutado con **Claude, ChatGPT (web) y Copilot**: los tres obtienen 32/32 y 9/9. La API de OpenAI no se pudo usar (cuentas sin saldo). **Rúbricas manuales pendientes del autor** |
+| 3 | 02-flujo-cursor | Guía, reglas de proyecto y laboratorios completados: **L1 a L3 hechos y verificados** con capturas; **L4 no realizado** por límite de uso del plan |
+| 4 | 04-refactorizacion-y-mcp | Refactorización, validaciones, JSDoc, calidad (tests, mutación, canary, CI) y MCP verificados. **Uso del MCP dentro de Cursor no realizado** (el servidor se verificó con un cliente MCP propio) |
+| 5 | 05-prompt-engineering y 06-reflexion | Ampliación de TaskFlow (filtro por prioridad, búsqueda, edición), experimento de prompts (empate 32/32), solución manual sin IA (12/13 en 25 min) y comparación Copilot vs Cursor completados. Rúbricas manuales en `resultados/rubrica-autor.md` |
 
 ## Cómo reproducir las comprobaciones
 

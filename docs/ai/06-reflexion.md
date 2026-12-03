@@ -5,7 +5,7 @@
 | Apartado | Estado |
 |----------|--------|
 | Riesgos y beneficios, con evidencias del propio proyecto | Completado |
-| Comparación **GitHub Copilot vs Cursor** | **Pendiente**: ficha y protocolo preparados; el uso real se realiza aparte |
+| Comparación **GitHub Copilot vs Cursor** | Completada con datos reales de L1 a L3 (ficha en el apartado 5.4); L4 incompleto en ambos |
 
 ## 2. Beneficios (con evidencia)
 
@@ -73,7 +73,7 @@ Se repiten los **mismos laboratorios L1 a L4** de [02-flujo-cursor.md](02-flujo-
 | L1 Chat contextual: ¿cita las funciones correctas? | **Sí**, cadena completa. 16 s. Archivos adjuntados con `@` | **Sí**, cadena completa, con un matiz extra correcto (el foco no se mueve si el filtro oculta la tarea). Unos segundos (no medido). Archivos nombrados en el prompt | [02](02-flujo-cursor.md), [`copilot-labs/L1-respuesta.md`](resultados/copilot-labs/L1-respuesta.md), capturas L1 de Cursor |
 | L2 Edición inline: ¿solo añade JSDoc? (`git diff`) | **Sí**: 6 líneas de comentario, 0 de código. 1 min 15 s | **Sí**: 6 líneas de comentario, 0 de código. 19 s | [`capturas/L2-edicion.png`](capturas/L2-edicion.png), [`copilot-labs/L2-diff.md`](resultados/copilot-labs/L2-diff.md) |
 | L3 Cambio en varios archivos: ¿cumple el criterio a la primera? | **Sí**: 5 archivos, 4 tests nuevos, 244 tests, descarga correcta. 4 min | **Sí**: 6 archivos, 3 tests nuevos, 243 tests, descarga correcta. Tiempo no medido (unos 8 min entre el inicio y la primera descarga, incluida la revisión) | [`capturas/L3-resultado.png`](capturas/L3-resultado.png), [`copilot-labs/L3-informe.md`](resultados/copilot-labs/L3-informe.md) |
-| L4 Autocompletado: ¿sugerencia correcta sin editar? | **No realizado**: se agotó el límite de uso del plan tras L3 | **Pendiente de confirmar por el autor** | — |
+| L4 Autocompletado: ¿sugerencia correcta sin editar? | **No realizado**: se agotó el límite de uso del plan tras L3 | **Apareció una sugerencia**, pero no se guardó su contenido ni captura, así que **no se puede valorar si era correcta** | — |
 | Contexto del proyecto (reglas, archivos adjuntos) | En L3 respetó las reglas del proyecto (sin `innerHTML` ni código en línea) | Ídem | Diffs de L3 revisados |
 | Revisión de cambios antes de aceptar | No evaluado de forma sistemática (se revisó con `git diff`) | Ídem | — |
 | Soporte de servidores MCP | **No evaluado en la herramienta.** La configuración está en `.cursor/mcp.json` y el servidor se verificó con un cliente propio ([04](04-refactorizacion-y-mcp.md)) | No evaluado | — |
@@ -86,6 +86,6 @@ Se repiten los **mismos laboratorios L1 a L4** de [02-flujo-cursor.md](02-flujo-
 
 **En el cumplimiento del criterio de aceptación no hay diferencia**: ambos superan L1, L2 y L3 a la primera, sin retoques manuales declarados, y con `npm run check` en verde. En L1 y L3, cada uno incluyó detalles que el otro no (Copilot, el matiz del foco; Cursor, una descarga más defensiva).
 
-**No se establece preferencia entre Cursor y Copilot.** Los motivos: (1) los modelos son distintos, (2) cada laboratorio se hizo una vez, (3) L4 no se completó en Cursor y está pendiente en Copilot, (4) no se evaluaron MCP, privacidad ni la revisión de cambios. Los criterios con los que se decidiría, en orden, siguen siendo: (1) cumplimiento del criterio sin retoques, (2) facilidad para revisar el diff antes de aceptar, (3) calidad del contexto multi-archivo, (4) coste y privacidad.
+**No se establece preferencia entre Cursor y Copilot.** Los motivos: (1) los modelos son distintos, (2) cada laboratorio se hizo una vez, (3) L4 no se completó en Cursor y en Copilot no se pudo valorar (apareció una sugerencia, pero no se guardó su contenido), (4) no se evaluaron MCP, privacidad ni la revisión de cambios. Los criterios con los que se decidiría, en orden, siguen siendo: (1) cumplimiento del criterio sin retoques, (2) facilidad para revisar el diff antes de aceptar, (3) calidad del contexto multi-archivo, (4) coste y privacidad.
 
 **Dato práctico**: lo que más pesó fue el **plan**, no la herramienta. El límite de uso agotado en Cursor impidió un laboratorio; Copilot, ya integrado en el IDE y sin límite alcanzado, fue más cómodo para una práctica corta.
