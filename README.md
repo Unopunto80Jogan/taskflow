@@ -806,7 +806,7 @@ The one skipped test is the `SIGTERM` shutdown test: Windows does not deliver th
 | `test/docs` | 70 | Every documentation link resolves; the repo contains no secrets or personal paths |
 | `test/mcp` | 11 | The MCP server speaks the protocol and **cannot read or write outside the project** |
 | `test/tools` | 14 | Test runner, canary helpers |
-| `test/canary` | 25 | Health checks on a deployment: page, assets, module graph, dashboard, headers and **the whole API**, including `/stats`, export and the storage in use (run separately, see 8.6) |
+| `test/canary` | 25 | Health checks on a deployment: page, assets, module graph, dashboard, headers and **the whole API**, including `/stats`, export and the storage in use (run separately, see 11.6) |
 
 ### 11.3 Coverage
 
@@ -817,45 +817,45 @@ $ npm run test:coverage
 # fail 0
 # skipped 1
 # --- coverage (public/ and server/ files) ---
-# file                                          | line % | branch % | funcs %
-# public/js/api/client.js                       | 100.00 |    98.36 |  100.00
-# public/js/app.js                              | 100.00 |    89.92 |   94.74
-# public/js/dashboard/charts.js                 | 100.00 |    92.63 |  100.00
-# public/js/dashboard/dashboard.js              | 100.00 |    91.67 |   98.51
-# public/js/domain/tasks.js                     | 100.00 |    98.62 |  100.00
-# public/js/domain/validation.js                | 100.00 |   100.00 |  100.00
-# public/js/state/store.js                      | 100.00 |   100.00 |   98.41
-# public/js/ui/view.js                          | 100.00 |    93.06 |  100.00
-# server/src/app.js                             | 100.00 |   100.00 |  100.00
-# server/src/config/env.js                      | 100.00 |    96.67 |  100.00
-# server/src/config/vercel-env.js               | 100.00 |   100.00 |  100.00
-# server/src/controllers/task.controller.js     | 100.00 |   100.00 |  100.00
-# server/src/db/migrate.js                      | 100.00 |   100.00 |  100.00
-# server/src/db/migrations.js                   | 100.00 |   100.00 |  100.00
-# server/src/db/neon.js                         | 100.00 |   100.00 |   83.33
-# server/src/domain/dates.js                    | 100.00 |   100.00 |  100.00
-# server/src/domain/stats.js                    | 100.00 |   100.00 |  100.00
-# server/src/index.js                           |  87.04 |    85.71 |   76.92
-# server/src/middlewares/error-handler.js       | 100.00 |   100.00 |  100.00
-# server/src/middlewares/http-guards.js         | 100.00 |   100.00 |  100.00
-# server/src/middlewares/method-not-allowed.js  | 100.00 |   100.00 |  100.00
-# server/src/middlewares/rate-limit.js          | 100.00 |    90.00 |  100.00
-# server/src/middlewares/request-id.js          | 100.00 |   100.00 |  100.00
-# server/src/middlewares/request-logger.js      | 100.00 |   100.00 |  100.00
-# server/src/middlewares/security-headers.js    | 100.00 |   100.00 |  100.00
-# server/src/repositories/index.js              | 100.00 |   100.00 |  100.00
-# server/src/repositories/memory.repository.js  | 100.00 |   100.00 |  100.00
-# server/src/repositories/postgres.repository.js| 100.00 |    96.15 |  100.00
-# server/src/routes/task.routes.js              | 100.00 |   100.00 |  100.00
-# server/src/services/task.service.js           | 100.00 |    98.15 |  100.00
-# server/src/services/transfer.js               | 100.00 |    96.93 |  100.00
-# server/src/utils/logger.js                    | 100.00 |    92.31 |  100.00
-# server/src/validators/stats.validator.js      | 100.00 |   100.00 |  100.00
-# server/src/validators/task.validator.js       | 100.00 |   100.00 |  100.00
-# all files (incl. tests)                       |  99.81 |    96.88 |   97.46
+# file                                            | line % | branch % | funcs %
+# public/js/api/client.js                         | 100.00 |    98.36 |  100.00
+# public/js/app.js                                | 100.00 |    89.92 |   94.74
+# public/js/dashboard/charts.js                   | 100.00 |    92.63 |  100.00
+# public/js/dashboard/dashboard.js                | 100.00 |    91.67 |   98.51
+# public/js/domain/tasks.js                       | 100.00 |    98.62 |  100.00
+# public/js/domain/validation.js                  | 100.00 |   100.00 |  100.00
+# public/js/state/store.js                        | 100.00 |   100.00 |   98.41
+# public/js/ui/view.js                            | 100.00 |    93.06 |  100.00
+# server/src/app.js                               | 100.00 |   100.00 |  100.00
+# server/src/config/env.js                        | 100.00 |    96.67 |  100.00
+# server/src/config/vercel-env.js                 | 100.00 |   100.00 |  100.00
+# server/src/controllers/task.controller.js       | 100.00 |   100.00 |  100.00
+# server/src/db/migrate.js                        | 100.00 |   100.00 |  100.00
+# server/src/db/migrations.js                     | 100.00 |   100.00 |  100.00
+# server/src/db/neon.js                           | 100.00 |   100.00 |   83.33
+# server/src/domain/dates.js                      | 100.00 |   100.00 |  100.00
+# server/src/domain/stats.js                      | 100.00 |   100.00 |  100.00
+# server/src/index.js                             |  87.04 |    85.71 |   76.92
+# server/src/middlewares/error-handler.js         | 100.00 |   100.00 |  100.00
+# server/src/middlewares/http-guards.js           | 100.00 |   100.00 |  100.00
+# server/src/middlewares/method-not-allowed.js    | 100.00 |   100.00 |  100.00
+# server/src/middlewares/rate-limit.js            | 100.00 |    90.00 |  100.00
+# server/src/middlewares/request-id.js            | 100.00 |   100.00 |  100.00
+# server/src/middlewares/request-logger.js        | 100.00 |   100.00 |  100.00
+# server/src/middlewares/security-headers.js      | 100.00 |   100.00 |  100.00
+# server/src/repositories/index.js                | 100.00 |   100.00 |  100.00
+# server/src/repositories/memory.repository.js    | 100.00 |   100.00 |  100.00
+# server/src/repositories/postgres.repository.js  | 100.00 |    96.15 |  100.00
+# server/src/routes/task.routes.js                | 100.00 |   100.00 |  100.00
+# server/src/services/task.service.js             | 100.00 |    98.15 |  100.00
+# server/src/services/transfer.js                 | 100.00 |    96.93 |  100.00
+# server/src/utils/logger.js                      | 100.00 |    92.31 |  100.00
+# server/src/validators/stats.validator.js        | 100.00 |   100.00 |  100.00
+# server/src/validators/task.validator.js         | 100.00 |   100.00 |  100.00
+# all files (incl. tests)                         |  99.81 |    96.88 |   97.46
 ```
 
-Coverage is 99.81 % of lines. `server/src/index.js` (the `main()` function and the signal handlers) is the one file under 100 % because those lines only run in **child processes**, which the tests do exercise (refusing to start, port in use, graceful shutdown) but the coverage tool does not merge. I closed every other gap with a test rather than leaving a round number to look at.
+The table is abridged to the source files, without the uncovered-lines column. Coverage is 99.81 % of lines. `server/src/index.js` (the `main()` function and the signal handlers) is the one file under 100 % because those lines only run in **child processes**, which the tests do exercise (refusing to start, port in use, graceful shutdown) but the coverage tool does not merge. I closed every other gap with a test rather than leaving a round number to look at.
 
 ### 11.4 Mutation testing — do the tests actually catch bugs?
 
@@ -946,7 +946,7 @@ Mutantes detectados: 67/67
 
 ### 11.6 Canary tests — is the deployment healthy?
 
-A canary checks the **deployment**, not the code. It runs after every production deploy, every 6 hours and on demand ([`canary.yml`](.github/workflows/canary.yml)). It now also exercises the **API** with read-only and must-be-rejected requests (it never writes data). Output against a local server:
+A canary checks the **deployment**, not the code. It runs after every production deploy, every 6 hours and on demand ([`canary.yml`](.github/workflows/canary.yml)). It now also exercises the **API** with read-only and must-be-rejected requests (it never writes data). Real output against the production deployment (a local `npm start` gives 24 passes and 1 skip: the HTTPS check does not apply to `http://localhost`):
 
 ```text
 $ EXPECT_STORAGE=postgres BASE_URL=https://taskflow-eosin-five.vercel.app npm run test:canary
@@ -1060,7 +1060,7 @@ PRUEBA DE HUMO SUPERADA
 | Job (`ci.yml`) | What it does |
 |----------------|--------------|
 | **Verify** (Node 20 and 22) | `npm ci`, lint, types, all tests, Tailwind build |
-| **Quality** | Coverage and the full mutation test |
+| **Quality** | Coverage and the full mutation test: all 140 mutants, roughly 20 minutes on a runner (`timeout-minutes: 60`) |
 | **Audit** | `npm audit --omit=dev --audit-level=high` **blocks** the pipeline; the development audit is informative |
 | **Container** | Builds the image and runs the smoke test above |
 | **CI complete** | One required check that is red if any other job failed or was cancelled |
@@ -1135,7 +1135,7 @@ The image only contains the `node` binary and the production dependencies; the r
 
 ## 16. Git workflow and versions
 
-One `feature/*` branch per step, merged into `main` with `--no-ff`, each stage tagged. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
+One `feature/*` branch per step, merged into `main` with `--no-ff`, each stage tagged. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). The CI runs on `main`, on every `feature/**` and `release/**` branch and on pull requests, so a change is validated **before** it reaches `main`; I learned to rely on that after a mutant I had not updated turned the CI red on `main` and I only saw it afterwards.
 
 | Tag | Content |
 |-----|---------|

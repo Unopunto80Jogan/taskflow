@@ -817,45 +817,45 @@ $ npm run test:coverage
 # fail 0
 # skipped 1
 # --- coverage (public/ and server/ files) ---
-# file                                          | line % | branch % | funcs %
-# public/js/api/client.js                       | 100.00 |    98.36 |  100.00
-# public/js/app.js                              | 100.00 |    89.92 |   94.74
-# public/js/dashboard/charts.js                 | 100.00 |    92.63 |  100.00
-# public/js/dashboard/dashboard.js              | 100.00 |    91.67 |   98.51
-# public/js/domain/tasks.js                     | 100.00 |    98.62 |  100.00
-# public/js/domain/validation.js                | 100.00 |   100.00 |  100.00
-# public/js/state/store.js                      | 100.00 |   100.00 |   98.41
-# public/js/ui/view.js                          | 100.00 |    93.06 |  100.00
-# server/src/app.js                             | 100.00 |   100.00 |  100.00
-# server/src/config/env.js                      | 100.00 |    96.67 |  100.00
-# server/src/config/vercel-env.js               | 100.00 |   100.00 |  100.00
-# server/src/controllers/task.controller.js     | 100.00 |   100.00 |  100.00
-# server/src/db/migrate.js                      | 100.00 |   100.00 |  100.00
-# server/src/db/migrations.js                   | 100.00 |   100.00 |  100.00
-# server/src/db/neon.js                         | 100.00 |   100.00 |   83.33
-# server/src/domain/dates.js                    | 100.00 |   100.00 |  100.00
-# server/src/domain/stats.js                    | 100.00 |   100.00 |  100.00
-# server/src/index.js                           |  87.04 |    85.71 |   76.92
-# server/src/middlewares/error-handler.js       | 100.00 |   100.00 |  100.00
-# server/src/middlewares/http-guards.js         | 100.00 |   100.00 |  100.00
-# server/src/middlewares/method-not-allowed.js  | 100.00 |   100.00 |  100.00
-# server/src/middlewares/rate-limit.js          | 100.00 |    90.00 |  100.00
-# server/src/middlewares/request-id.js          | 100.00 |   100.00 |  100.00
-# server/src/middlewares/request-logger.js      | 100.00 |   100.00 |  100.00
-# server/src/middlewares/security-headers.js    | 100.00 |   100.00 |  100.00
-# server/src/repositories/index.js              | 100.00 |   100.00 |  100.00
-# server/src/repositories/memory.repository.js  | 100.00 |   100.00 |  100.00
-# server/src/repositories/postgres.repository.js| 100.00 |    96.15 |  100.00
-# server/src/routes/task.routes.js              | 100.00 |   100.00 |  100.00
-# server/src/services/task.service.js           | 100.00 |    98.15 |  100.00
-# server/src/services/transfer.js               | 100.00 |    96.93 |  100.00
-# server/src/utils/logger.js                    | 100.00 |    92.31 |  100.00
-# server/src/validators/stats.validator.js      | 100.00 |   100.00 |  100.00
-# server/src/validators/task.validator.js       | 100.00 |   100.00 |  100.00
-# all files (incl. tests)                       |  99.81 |    96.88 |   97.46
+# file                                            | line % | branch % | funcs %
+# public/js/api/client.js                         | 100.00 |    98.36 |  100.00
+# public/js/app.js                                | 100.00 |    89.92 |   94.74
+# public/js/dashboard/charts.js                   | 100.00 |    92.63 |  100.00
+# public/js/dashboard/dashboard.js                | 100.00 |    91.67 |   98.51
+# public/js/domain/tasks.js                       | 100.00 |    98.62 |  100.00
+# public/js/domain/validation.js                  | 100.00 |   100.00 |  100.00
+# public/js/state/store.js                        | 100.00 |   100.00 |   98.41
+# public/js/ui/view.js                            | 100.00 |    93.06 |  100.00
+# server/src/app.js                               | 100.00 |   100.00 |  100.00
+# server/src/config/env.js                        | 100.00 |    96.67 |  100.00
+# server/src/config/vercel-env.js                 | 100.00 |   100.00 |  100.00
+# server/src/controllers/task.controller.js       | 100.00 |   100.00 |  100.00
+# server/src/db/migrate.js                        | 100.00 |   100.00 |  100.00
+# server/src/db/migrations.js                     | 100.00 |   100.00 |  100.00
+# server/src/db/neon.js                           | 100.00 |   100.00 |   83.33
+# server/src/domain/dates.js                      | 100.00 |   100.00 |  100.00
+# server/src/domain/stats.js                      | 100.00 |   100.00 |  100.00
+# server/src/index.js                             |  87.04 |    85.71 |   76.92
+# server/src/middlewares/error-handler.js         | 100.00 |   100.00 |  100.00
+# server/src/middlewares/http-guards.js           | 100.00 |   100.00 |  100.00
+# server/src/middlewares/method-not-allowed.js    | 100.00 |   100.00 |  100.00
+# server/src/middlewares/rate-limit.js            | 100.00 |    90.00 |  100.00
+# server/src/middlewares/request-id.js            | 100.00 |   100.00 |  100.00
+# server/src/middlewares/request-logger.js        | 100.00 |   100.00 |  100.00
+# server/src/middlewares/security-headers.js      | 100.00 |   100.00 |  100.00
+# server/src/repositories/index.js                | 100.00 |   100.00 |  100.00
+# server/src/repositories/memory.repository.js    | 100.00 |   100.00 |  100.00
+# server/src/repositories/postgres.repository.js  | 100.00 |    96.15 |  100.00
+# server/src/routes/task.routes.js                | 100.00 |   100.00 |  100.00
+# server/src/services/task.service.js             | 100.00 |    98.15 |  100.00
+# server/src/services/transfer.js                 | 100.00 |    96.93 |  100.00
+# server/src/utils/logger.js                      | 100.00 |    92.31 |  100.00
+# server/src/validators/stats.validator.js        | 100.00 |   100.00 |  100.00
+# server/src/validators/task.validator.js         | 100.00 |   100.00 |  100.00
+# all files (incl. tests)                         |  99.81 |    96.88 |   97.46
 ```
 
-La cobertura es del 99,81 % de las líneas. `server/src/index.js` (la función `main()` y los manejadores de señales) es el único archivo por debajo del 100 % porque esas líneas solo se ejecutan en **procesos hijo**, que los tests sí ejercitan (negarse a arrancar, puerto ocupado, apagado ordenado) pero la herramienta de cobertura no suma. Cerré todos los demás huecos con un test en lugar de dejar un número redondo que mirar.
+La tabla está abreviada a los archivos fuente, sin la columna de líneas no cubiertas. La cobertura es del 99,81 % de las líneas. `server/src/index.js` (la función `main()` y los manejadores de señales) es el único archivo por debajo del 100 % porque esas líneas solo se ejecutan en **procesos hijo**, que los tests sí ejercitan (negarse a arrancar, puerto ocupado, apagado ordenado) pero la herramienta de cobertura no suma. Cerré todos los demás huecos con un test en lugar de dejar un número redondo que mirar.
 
 ### 11.4 Pruebas de mutación: ¿los tests detectan de verdad los errores?
 
@@ -946,7 +946,7 @@ Mutantes detectados: 67/67
 
 ### 11.6 Tests canary: ¿está sano el despliegue?
 
-Un canary comprueba el **despliegue**, no el código. Se ejecuta tras cada despliegue de producción, cada 6 horas y bajo demanda ([`canary.yml`](.github/workflows/canary.yml)). Ahora también ejercita la **API** con peticiones de solo lectura o que el servidor debe rechazar (nunca escribe datos). Salida contra un servidor local:
+Un canary comprueba el **despliegue**, no el código. Se ejecuta tras cada despliegue de producción, cada 6 horas y bajo demanda ([`canary.yml`](.github/workflows/canary.yml)). Ahora también ejercita la **API** con peticiones de solo lectura o que el servidor debe rechazar (nunca escribe datos). Salida real contra el despliegue de producción (un `npm start` local da 24 correctas y 1 omitida: la comprobación de HTTPS no aplica a `http://localhost`):
 
 ```text
 $ EXPECT_STORAGE=postgres BASE_URL=https://taskflow-eosin-five.vercel.app npm run test:canary
@@ -1060,7 +1060,7 @@ PRUEBA DE HUMO SUPERADA
 | Trabajo (`ci.yml`) | Qué hace |
 |--------------------|----------|
 | **Verificar** (Node 20 y 22) | `npm ci`, lint, tipos, todos los tests, build de Tailwind |
-| **Calidad** | Cobertura y la prueba de mutación completa |
+| **Calidad** | Cobertura y la prueba de mutación completa: los 140 mutantes, unos 20 minutos en un runner (`timeout-minutes: 60`) |
 | **Auditoría** | `npm audit --omit=dev --audit-level=high` **bloquea** el pipeline; la auditoría de desarrollo es informativa |
 | **Contenedor** | Construye la imagen y ejecuta la prueba de humo anterior |
 | **CI completo** | Una comprobación obligatoria que se pone en rojo si otro trabajo falló o se canceló |
@@ -1135,7 +1135,7 @@ La imagen solo contiene el binario de `node` y las dependencias de producción; 
 
 ## 16. Flujo de Git y versiones
 
-Una rama `feature/*` por paso, fusionada en `main` con `--no-ff`, cada etapa etiquetada. Los mensajes de commit siguen [Conventional Commits](https://www.conventionalcommits.org/).
+Una rama `feature/*` por paso, fusionada en `main` con `--no-ff`, cada etapa etiquetada. Los mensajes de commit siguen [Conventional Commits](https://www.conventionalcommits.org/). El CI se ejecuta en `main`, en cada rama `feature/**` y `release/**` y en las pull requests, así que un cambio se valida **antes** de llegar a `main`; aprendí a fiarme de eso cuando un mutante que no había actualizado puso el CI en rojo en `main` y solo lo vi después.
 
 | Etiqueta | Contenido |
 |----------|-----------|
