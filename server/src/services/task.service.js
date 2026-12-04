@@ -261,6 +261,45 @@ export function createTaskService({ repository = createMemoryTaskRepository(), g
     },
 
     /**
+     * Importa tareas ya validadas. Cada una recibe un id nuevo (nunca se confía en los de un archivo) y conserva, si
+     * los traía, su histórico (creación, finalización, tiempo trabajado), que alimenta las estadísticas.
+     * @param {Array<TaskInput & { createdAt?: number, completedAt?: number | null, timeSpentMs?: number }>} items
+     * @param {"merge" | "replace"} mode «merge» las añade a las existentes; «replace» sustituye todo.
+     * @returns {Promise<number>} Cuántas se importaron.
+     */
+    async importarTareas(items, mode) {
+      const at = now();
+      const tasks = items.map((item) => {
+        const status = item.status ?? "todo";
+        const createdAt = item.createdAt ?? at;
+        /** @type {Task} */
+        const task = {
+          id: generateId(),
+          title: /** @type {string} */ (item.title),
+          description: item.description ?? "",
+          completed: status === "done",
+          status,
+          priority: item.priority ?? "medium",
+          createdAt,
+          startDate: item.startDate ?? null,
+          dueDate: item.dueDate ?? null,
+          completedAt: status === "done" ? Math.max(item.completedAt ?? at, createdAt) : null,
+          labels: item.labels ?? [],
+          checklist: withIds(item.checklist),
+          assignee: item.assignee ?? null,
+          timeSpentMs: item.timeSpentMs ?? 0,
+          timerStartedAt: null,
+          recurrence: item.recurrence ?? null,
+        };
+        assertDates(task);
+        return task;
+      });
+      if (mode === "replace") await repository.replaceAll(tasks);
+      else for (const task of [...tasks].reverse()) await repository.insert(task);
+      return tasks.length;
+    },
+
+    /**
      * Añade tareas importadas (modo «combinar»). Cada una recibe un id nuevo: nunca se confía en los ids de un archivo
      * (podrían colisionar con tareas existentes o con las de otro usuario).
      * @param {Task[]} tasks

@@ -391,3 +391,62 @@ test("por defecto genera UUID reales y usa el reloj del sistema", async () => {
 test("existe una instancia compartida para la aplicación", () => {
   assert.equal(typeof taskService.crearTarea, "function");
 });
+
+// ---------------------------------------------------------------- importarTareas
+
+test("importarTareas (merge) construye tareas completas con ids nuevos y conserva el histórico", async () => {
+  const service = setup();
+  await service.crearTarea({ title: "Existente", priority: "low" });
+  const count = await service.importarTareas(
+    [
+      { title: "Hecha", priority: "high", status: "done", createdAt: 100, completedAt: 500, timeSpentMs: 4000, labels: ["x"], checklist: [{ text: "p", done: true }] },
+      { title: "Pendiente" },
+    ],
+    "merge",
+  );
+  assert.equal(count, 2);
+  const all = await service.obtenerTodas();
+  assert.deepEqual(all.map((t) => t.title), ["Hecha", "Pendiente", "Existente"]);
+  const [hecha, pendiente] = all;
+  assert.equal(hecha.completed, true);
+  assert.equal(hecha.createdAt, 100);
+  assert.equal(hecha.completedAt, 500);
+  assert.equal(hecha.timeSpentMs, 4000);
+  assert.equal(hecha.timerStartedAt, null);
+  assert.equal(hecha.checklist[0].id.startsWith("id"), true);
+  assert.equal(pendiente.priority, "medium");
+  assert.equal(pendiente.completedAt, null);
+  assert.equal(pendiente.status, "todo");
+  assert.equal(new Set(all.map((t) => t.id)).size, 3);
+});
+
+test("importarTareas (replace) sustituye todo y mantiene el orden recibido", async () => {
+  const service = setup();
+  await service.crearTarea({ title: "Se pierde", priority: "low" });
+  await service.importarTareas([{ title: "Uno" }, { title: "Dos" }], "replace");
+  assert.deepEqual(await titles(service), ["Uno", "Dos"]);
+});
+
+test("importarTareas: una tarea completada sin fecha de finalización usa el instante actual y nunca anterior a la creación", async () => {
+  const service = setup();
+  service.clock.value = 9000;
+  await service.importarTareas([{ title: "A", status: "done" }, { title: "B", status: "done", createdAt: 20000 }], "merge");
+  const [a, b] = await service.obtenerTodas();
+  assert.equal(a.completedAt, 9000);
+  assert.equal(b.completedAt, 20000);
+});
+
+test("importarTareas es todo o nada si las fechas son incoherentes", async () => {
+  const service = setup();
+  await assert.rejects(service.importarTareas([{ title: "ok" }, { title: "mal", startDate: "2026-12-10", dueDate: "2026-12-01" }], "merge"), { message: INVALID_DATES });
+  assert.deepEqual(await service.obtenerTodas(), []);
+});
+
+test("importarTareas nunca reutiliza el id ni el cronómetro de los datos recibidos", async () => {
+  const service = setup();
+  await service.importarTareas([{ title: "A", id: "ajeno", timerStartedAt: 5, timeSpentMs: 10 }], "merge");
+  const [task] = await service.obtenerTodas();
+  assert.notEqual(task.id, "ajeno");
+  assert.equal(task.timerStartedAt, null);
+  assert.equal(task.timeSpentMs, 10);
+});

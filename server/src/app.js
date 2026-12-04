@@ -14,23 +14,26 @@ import { rateLimit } from "./middlewares/rate-limit.js";
 import { requestId } from "./middlewares/request-id.js";
 import { requestLogger } from "./middlewares/request-logger.js";
 import { securityHeaders as securityHeadersMiddleware } from "./middlewares/security-headers.js";
-import { createTaskRouter } from "./routes/task.routes.js";
+import { createStatsRouter, createTaskRouter } from "./routes/task.routes.js";
 import { taskService as defaultTaskService } from "./services/task.service.js";
 import { silentLogger } from "./utils/logger.js";
 
 const { version } = createRequire(import.meta.url)("../package.json");
 
 export const API_PREFIX = "/api/v1";
+/** Tamaño máximo del cuerpo de una importación (500 tareas con descripciones largas caben de sobra). */
+const IMPORT_BODY_LIMIT = "1mb";
 
 /**
  * @param {object} options
  * @param {import("./config/env.js").Config} options.config
  * @param {ReturnType<typeof import("./services/task.service.js").createTaskService>} [options.taskService]
  * @param {import("./utils/logger.js").Logger} [options.logger]
+ * @param {() => number} [options.now] Reloj (los tests lo fijan para que las estadísticas sean deterministas).
  * @param {Record<string, string>} [options.securityHeaders] Cabeceras de seguridad que se añaden a TODAS las respuestas.
  * @returns {import("express").Express & { locals: { state: { shuttingDown: boolean } } }}
  */
-export function createApp({ config, taskService = defaultTaskService, logger = silentLogger, securityHeaders = {} }) {
+export function createApp({ config, taskService = defaultTaskService, logger = silentLogger, securityHeaders = {}, now = Date.now }) {
   const app = /** @type {any} */ (express());
   app.locals.state = { shuttingDown: false };
 
@@ -70,8 +73,13 @@ export function createApp({ config, taskService = defaultTaskService, logger = s
   api.use(rateLimit({ max: config.rateLimitMax, windowMs: config.rateLimitWindowMs }));
   api.use(noStore);
   api.use(requireJson);
-  api.use(express.json({ limit: "10kb" })); // límite explícito: un cliente no puede agotar la memoria con un cuerpo enorme
-  api.use("/tasks", createTaskRouter(createTaskController({ taskService })));
+  // Límite explícito: un cliente no puede agotar la memoria con un cuerpo enorme. Solo la importación admite archivos grandes.
+  const smallJson = express.json({ limit: "10kb" });
+  const importJson = express.json({ limit: IMPORT_BODY_LIMIT });
+  api.use((req, res, next) => (req.path === "/tasks/import" ? importJson(req, res, next) : smallJson(req, res, next)));
+  const taskController = createTaskController({ taskService, now });
+  api.use("/tasks", createTaskRouter(taskController));
+  api.use("/stats", createStatsRouter(taskController));
   api.use(apiNotFound);
 
   app.use(API_PREFIX, api);

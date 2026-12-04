@@ -1,6 +1,9 @@
 // Capa de controladores: el director de orquesta. Extrae lo que llega de la red (req.params, req.body, req.query),
 // valida en la frontera, invoca al servicio con datos limpios y da forma a la respuesta HTTP.
 // Un controlador debe ser DELGADO: aquí no hay lógica de negocio.
+import { isoDateOf } from "../domain/dates.js";
+import { computeStats } from "../domain/stats.js";
+import { parseImport, toCsv, toJson } from "../services/transfer.js";
 import { validateCreate, validatePatch, validateReplace } from "../validators/task.validator.js";
 
 /**
@@ -16,8 +19,9 @@ function badRequest(res, details) {
 /**
  * @param {object} deps
  * @param {ReturnType<typeof import("../services/task.service.js").createTaskService>} deps.taskService
+ * @param {() => number} [deps.now] Reloj inyectable (los tests fijan la fecha).
  */
-export function createTaskController({ taskService }) {
+export function createTaskController({ taskService, now = Date.now }) {
   return {
     /** GET /tasks: lista todas las tareas. @param {import("express").Request} _req @param {import("express").Response} res */
     async list(_req, res) {
@@ -65,6 +69,39 @@ export function createTaskController({ taskService }) {
     /** POST /tasks/:id/timer/stop: detiene el cronómetro y suma el tiempo (409 si no estaba en marcha). @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
     async stopTimer(req, res) {
       res.status(200).json(await taskService.detenerCronometro(req.params.id));
+    },
+
+    /**
+     * GET /tasks/export?format=json|csv: descarga todas las tareas como archivo.
+     * @param {import("express").Request} req @param {import("express").Response} res
+     */
+    async exportTasks(req, res) {
+      const format = req.query.format ?? "json";
+      if (format !== "json" && format !== "csv") return badRequest(res, [{ field: "format", message: "El formato debe ser json o csv." }]);
+      const tasks = await taskService.obtenerTodas();
+      const at = now();
+      const filename = `taskflow-${isoDateOf(at)}.${format}`;
+      res.set("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.status(200).type(format === "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8").send(format === "csv" ? toCsv(tasks) : toJson(tasks, at));
+    },
+
+    /**
+     * POST /tasks/import: importa tareas. `mode`: "merge" (por defecto, las añade) o "replace" (sustituye TODAS las
+     * existentes: es destructivo y por eso hay que pedirlo de forma explícita).
+     * @param {import("express").Request} req @param {import("express").Response} res
+     */
+    async importTasks(req, res) {
+      const mode = req.body?.mode ?? "merge";
+      if (mode !== "merge" && mode !== "replace") return badRequest(res, [{ field: "mode", message: "El modo debe ser merge o replace." }]);
+      const parsed = parseImport(req.body);
+      if (!parsed.ok) return badRequest(res, parsed.errors);
+      const imported = await taskService.importarTareas(parsed.tasks, mode);
+      return res.status(201).json({ imported, mode });
+    },
+
+    /** GET /stats: informe de estadísticas. @param {import("express").Request} _req @param {import("express").Response} res */
+    async stats(_req, res) {
+      res.status(200).json(computeStats(await taskService.obtenerTodas(), now()));
     },
 
     /**

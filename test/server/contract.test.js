@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createTaskController } from "../../server/src/controllers/task.controller.js";
-import { createTaskRouter } from "../../server/src/routes/task.routes.js";
+import { createStatsRouter, createTaskRouter } from "../../server/src/routes/task.routes.js";
 import { createTaskService } from "../../server/src/services/task.service.js";
 import { startTestServer } from "./harness.mjs";
 
@@ -88,12 +88,14 @@ test("OpenAPI: es 3.1, cada operación tiene operationId único y todas las refe
 });
 
 test("OpenAPI: las rutas documentadas son EXACTAMENTE las que tiene el router (nada sin documentar, nada inventado)", () => {
-  const router = /** @type {any} */ (createTaskRouter(createTaskController({ taskService: createTaskService() })));
+  const controller = createTaskController({ taskService: createTaskService() });
   const implemented = new Set();
-  for (const layer of router.stack) {
-    if (!layer.route) continue;
-    const path = layer.route.path === "/" ? "/tasks" : `/tasks${layer.route.path.replace(/:(\w+)/g, "{$1}")}`;
-    for (const method of Object.keys(layer.route.methods)) if (METHODS.includes(method)) implemented.add(`${method.toUpperCase()} ${path}`);
+  for (const [router, prefix] of /** @type {Array<[any, string]>} */ ([[createTaskRouter(controller), "/tasks"], [createStatsRouter(controller), "/stats"]])) {
+    for (const layer of router.stack) {
+      if (!layer.route) continue;
+      const path = layer.route.path === "/" ? prefix : `${prefix}${layer.route.path.replace(/:(\w+)/g, "{$1}")}`;
+      for (const method of Object.keys(layer.route.methods)) if (METHODS.includes(method)) implemented.add(`${method.toUpperCase()} ${path}`);
+    }
   }
   implemented.add("GET /health");
   implemented.add("GET /ready");
@@ -133,6 +135,13 @@ const PROBES = [
   { op: "stopTimer", status: 200, needsTask: true, run: async (c, id) => (await c("POST", `${API}/tasks/${id}/timer/start`), c("POST", `${API}/tasks/${id}/timer/stop`)) },
   { op: "stopTimer", status: 404, run: (c) => c("POST", `${API}/tasks/no-existe/timer/stop`) },
   { op: "stopTimer", status: 409, needsTask: true, run: (c, id) => c("POST", `${API}/tasks/${id}/timer/stop`) },
+  { op: "exportTasks", status: 200, run: (c) => c("GET", `${API}/tasks/export`) },
+  { op: "exportTasks", status: 400, run: (c) => c("GET", `${API}/tasks/export?format=xml`) },
+  { op: "importTasks", status: 201, run: (c) => c("POST", `${API}/tasks/import`, { tasks: [{ title: "Importada" }] }) },
+  { op: "importTasks", status: 400, run: (c) => c("POST", `${API}/tasks/import`, { tasks: [] }) },
+  { op: "importTasks", status: 413, run: (c) => c("POST", `${API}/tasks/import`, JSON.stringify({ tasks: [{ title: "x", description: "x".repeat(1_100_000) }] }), { "Content-Type": "application/json" }) },
+  { op: "importTasks", status: 415, run: (c) => c("POST", `${API}/tasks/import`, "x", { "Content-Type": "text/plain" }) },
+  { op: "getStats", status: 200, run: (c) => c("GET", `${API}/stats`) },
   { op: "deleteTask", status: 204, needsTask: true, run: (c, id) => c("DELETE", `${API}/tasks/${id}`) },
   { op: "deleteTask", status: 404, run: (c) => c("DELETE", `${API}/tasks/999`) },
 ];
