@@ -2,13 +2,13 @@
 
 # TaskFlow
 
-**Un gestor de tareas con API REST (Node.js + Express 5) y un frontend sin frameworks — arquitectura por capas, 428 tests, CSP estricta, contenedor endurecido y un pipeline CI/CD completo.**
+**Un gestor de tareas con API REST (Node.js + Express 5) y un frontend sin frameworks — arquitectura por capas, PostgreSQL, 642 tests, CSP estricta, contenedor endurecido y un pipeline CI/CD completo.**
 
 [![CI](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/ci.yml)
 [![Canary](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/canary.yml/badge.svg)](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/canary.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020.11-339933.svg)](.nvmrc)
-[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-3-brightgreen.svg)](server/package.json)
+[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-4-brightgreen.svg)](server/package.json)
 
 [English](README.md) · **Español**
 
@@ -45,14 +45,19 @@
 
 | Área | Qué hace |
 |------|----------|
-| **Tareas** | Crear, completar, eliminar y **editar en línea** (título y prioridad) |
+| **Tareas** | Crear, completar, eliminar y **editar en línea** |
+| **Campos tipo Planner** | Descripción, estado (por hacer / en curso / hecha), fechas de inicio y límite, etiquetas, responsable, subtareas (se marcan desde la lista) y **repetición** (diaria, semanal, mensual: al completar una tarea repetitiva nace la siguiente) |
+| **Vistas** | **Lista**, **tablero** (una columna por estado; las tarjetas se mueven con botones o arrastrando) y **calendario** (cuadrícula mensual por fecha límite). Las tres comparten los mismos filtros |
+| **Control de tiempo** | Un cronómetro por tarea, que se arranca y se para desde la tarjeta; el tiempo avanza en vivo y completar la tarea lo detiene |
+| **Importar / exportar** | Descarga todo en JSON o en CSV compatible con Excel, e importa cualquiera de los dos (combinar o reemplazar) con validación estricta fila a fila: todo o nada, 500 tareas, 1 MB |
 | **API REST** | Endpoints orientados a recursos con la semántica HTTP correcta (201, 204, 400, 404, 405, 413, 415, 429), un formato de error uniforme y un contrato OpenAPI |
 | **Estados de red** | La interfaz muestra los estados de **carga, éxito y error**, ofrece «Reintentar» ante fallos temporales y nunca pierde lo que escribiste |
 | **Prioridades** | Baja, Media y Alta, con código de color |
 | **Filtros** | Por estado (todas / pendientes / completadas) **y** por prioridad; se combinan |
 | **Búsqueda** | Sin distinguir mayúsculas ni tildes (`arbol` encuentra `Árbol`); deben aparecer todas las palabras, en cualquier orden |
-| **Estadísticas** | Total, pendientes, completadas y % de progreso, en vivo |
-| **Persistencia** | En el **servidor** (en memoria, ver limitaciones). El navegador no guarda nada: sin LocalStorage |
+| **Estadísticas** | Total, pendientes, completadas y % de progreso, en vivo, en el panel lateral |
+| **Panel de estadísticas** | Una página independiente (`/dashboard.html`): % entregado a tiempo, vencidas, tiempo hasta completar, tiempo cronometrado, tendencia semanal, desglose por prioridad / etiqueta / responsable y últimas completadas, con filtros (periodo, prioridad, etiqueta, responsable). Los gráficos son SVG construidos a mano, sin librería de gráficos, y cada uno tiene vista de tabla y tooltips accesibles con teclado |
+| **Persistencia** | En el **servidor**: **PostgreSQL** (Neon) si hay `DATABASE_URL`, con migraciones versionadas; si no, en memoria. `GET /health` informa de cuál se usa (`storage`). El navegador no guarda nada: sin LocalStorage |
 | **Validación** | Dos veces: en el formulario, para dar respuesta rápida, y **de forma estricta en el servidor** (nunca se confía en el cliente) |
 | **Operable** | Sondas de salud, logs estructurados en JSON con identificador de petición, apagado ordenado, límite de peticiones |
 | **Accesible** | Uso completo con teclado, foco visible, enlace de salto, etiquetas ARIA, regiones vivas, `prefers-reduced-motion` |
@@ -62,7 +67,8 @@
 
 | Capa | Tecnología |
 |------|------------|
-| Servidor | Node.js ≥ 20.11, **Express 5**, módulos ES. Dependencias de ejecución: `express`, `cors`, `dotenv` |
+| Servidor | Node.js ≥ 20.11, **Express 5**, módulos ES. Dependencias de ejecución: `express`, `cors`, `dotenv`, `@neondatabase/serverless` |
+| Base de datos | PostgreSQL con `@neondatabase/serverless` (driver HTTP, apto para serverless) detrás de una interfaz de repositorio; los tests ejecutan el SQL real en **PGlite** (PostgreSQL compilado a WebAssembly) |
 | Cliente | HTML5, Tailwind CSS 3.4 (CLI), JavaScript ES2022 con módulos y `fetch`, sin framework |
 | Tipos | JSDoc comprobado por TypeScript (`strict`, `checkJs`) sobre cliente **y** servidor |
 | Tests | El ejecutor de tests integrado de Node, jsdom, HTTP real contra un servidor real |
@@ -110,7 +116,7 @@ Con Docker, en lugar de los tres últimos pasos: `docker compose up --build` (y 
 | `npm run dev` | Recompila el CSS en cada cambio |
 | `npm run lint` | ESLint sobre cliente, servidor y tests |
 | `npm run typecheck` | TypeScript sobre los tipos JSDoc (`strict`) |
-| `npm test` | Todos los tests (428) |
+| `npm test` | Todos los tests (642) |
 | `npm run test:unit` · `npm run test:integration` · `npm run test:server` | Solo una capa |
 | `npm run test:coverage` | Cobertura de cliente y servidor |
 | `npm run quality:mutation` | Prueba de mutación: rompe el código de 67 formas y exige que los tests fallen |
@@ -148,7 +154,9 @@ Con Docker, en lugar de los tres últimos pasos: `docker compose up --build` (y 
 | Rutas | `routes/task.routes.js` | Asocia verbo + URL a un controlador; no sabe nada más | Integración HTTP |
 | Controladores | `controllers/task.controller.js` | Extrae datos, **valida en la frontera**, llama al servicio y da forma a la respuesta | Integración HTTP |
 | Validadores | `validators/task.validator.js` | Validación pura y estricta (rechaza campos desconocidos) | Unitarios |
-| Servicios | `services/task.service.js` | Lógica de negocio; **nunca importa Express** | Unitarios (sin red) |
+| Servicios | `services/task.service.js`, `services/transfer.js` | Lógica de negocio (cronómetro, repetición, importar/exportar); **nunca importa Express** | Unitarios (sin red) |
+| Dominio | `domain/dates.js`, `domain/stats.js` | Funciones puras: fechas de calendario e informe de estadísticas | Unitarios |
+| Repositorios | `repositories/*.js`, `db/*.js` | El almacén de tareas tras un único contrato asíncrono: en memoria o PostgreSQL (migraciones versionadas e idempotentes) | Unitarios, y los **mismos tests de contrato en ambos** (PGlite ejecuta el SQL real) |
 | Middlewares | `middlewares/*` | Id de petición, log, cabeceras de seguridad, límite, guardas, errores | Unitarios y HTTP |
 | Configuración | `config/env.js` | 12-Factor: valida el entorno y se niega a arrancar si es inválido | Unitarios |
 
@@ -173,9 +181,56 @@ Prefijo `/api/v1`. Cuerpos en JSON. Contrato completo: [`docs/api/openapi.json`]
 | `PATCH /tasks/:id` | Cambia **solo lo enviado** | 200 | 400, 404, 413, 415 |
 | `DELETE /tasks/:id` | Elimina | **204** sin cuerpo | 404 |
 | `DELETE /tasks?completed=true` | Borra todas las completadas | 204 | 400 sin el parámetro |
+| `POST /tasks/:id/timer/start` · `.../stop` | Arranca / para el cronómetro (409 si ya corre, no corre o la tarea está hecha) | 200 | 404, 409 |
+| `GET /tasks/export?format=json` o `csv` | Descarga todas las tareas como archivo | 200 | 400 |
+| `POST /tasks/import` | Importa JSON o CSV (`mode`: `merge` o `replace`), todo o nada | **201** | 400, 413, 415 |
+| `GET /stats` | Informe de estadísticas; filtros `priority`, `label`, `assignee`, `from`, `to` | 200 | 400 |
 | `GET /health` · `GET /ready` | Liveness · readiness (503 mientras se apaga) | 200 | — |
 
-Salida real (`bash scripts/api-demo.sh`, capturada el 2026-12-03; ids y tiempos enmascarados). Fíjate en que los fallos son tan informativos como los éxitos:
+Endpoints del Planner (v3.1). Salida real, capturada el 2026-12-04 contra un servidor local (ids y tiempos enmascarados):
+
+```text
+$ curl -s http://localhost:3000/api/v1/health
+{"status":"ok","version":"3.1.0","uptimeSeconds":<s>,"storage":"memory"}
+
+# POST /tasks con campos de planificación
+$ curl -s -X POST .../tasks -H 'Content-Type: application/json' -d '{"title":"Preparar la entrega","priority":"high","dueDate":"2026-12-31","labels":["trabajo"],"assignee":"Ana","checklist":[{"text":"Borrador","done":true},{"text":"Revisión","done":false}]}'
+{"id":"<id>","title":"Preparar la entrega","description":"","completed":false,"status":"todo","priority":"high","createdAt":<ms>,"startDate":null,"dueDate":"2026-12-31","completedAt":null,"labels":["trabajo"],"checklist":[{"id":"<id>","text":"Borrador","done":true},{"id":"<id>","text":"Revisión","done":false}],"assignee":"Ana","timeSpentMs":0,"timerStartedAt":null,"recurrence":null}
+
+# Cronómetro: arrancarlo dos veces es un conflicto
+$ curl -s -i -X POST .../tasks/<id>/timer/start        # 200, el estado pasa a "in_progress"
+$ curl -s -i -X POST .../tasks/<id>/timer/start        # otra vez
+HTTP/1.1 409 Conflict
+{"error":{"code":"CONFLICT","message":"La operación no es posible en el estado actual de la tarea."}}
+
+# Exportar (el CSV se abre en Excel: UTF-8 con BOM)
+$ curl -s -i ".../tasks/export?format=csv"
+HTTP/1.1 200 OK
+Content-Disposition: attachment; filename="taskflow-2026-12-04.csv"
+Content-Type: text/csv; charset=utf-8
+
+title,description,status,priority,startDate,dueDate,labels,assignee,recurrence,checklist,createdAt,completedAt,timeSpentMs
+Preparar la entrega,,in_progress,high,,2026-12-31,trabajo,Ana,,[x] Borrador | [ ] Revisión,2026-12-04T<hora>Z,,<ms>
+
+# Importar: un CSV válido y una petición con una fila inválida (no se importa nada)
+$ curl -s -i -X POST .../tasks/import -H 'Content-Type: application/json' -d '{"format":"csv","mode":"merge","data":"title,priority,dueDate\r\nPagar la luz,low,2026-12-20\r\n"}'
+HTTP/1.1 201 Created
+{"imported":1,"mode":"merge"}
+$ curl -s -i -X POST .../tasks/import -H 'Content-Type: application/json' -d '{"tasks":[{"title":"Buena"},{"title":""}]}'
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Los datos enviados no son válidos.","details":[{"field":"tasks[1].title","message":"El título no puede estar vacío."}]}}
+
+# Estadísticas con un filtro, y un filtro inválido
+$ curl -s ".../stats?label=trabajo"
+{"totals":{"total":1,"todo":0,"inProgress":1,"done":0,...},"deadlines":{"evaluated":0,"onTime":0,"late":0,"onTimeRate":null,...},"timeTracking":{"totalMs":<ms>,"tasksTracked":1,...},"filters":{"label":"trabajo"},"facets":{"labels":["trabajo"],"assignees":["Ana"]},...}
+$ curl -s -i ".../stats?priority=urgente"
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Los datos enviados no son válidos.","details":[{"field":"priority","message":"La prioridad debe ser una de: low, medium, high."}]}}
+```
+
+La importación admite el formato de exportación de TaskFlow, una lista suelta en `tasks` o CSV (con coma o punto y coma, como lo escribe Excel en español). El `id`, `completed` y el cronómetro en marcha de un archivo se ignoran (se asignan ids nuevos), las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan al exportar y se restauran al importar, y **cualquier** fila inválida rechaza el archivo entero indicando la fila y el campo (`tasks[3].dueDate`). Los filtros de estadísticas se combinan; el periodo filtra por fecha de creación.
+
+Salida real de los endpoints originales (`bash scripts/api-demo.sh`, capturada el 2026-12-03; ids y tiempos enmascarados). Fíjate en que los fallos son tan informativos como los éxitos:
 
 ```text
 # Salud
@@ -320,9 +375,9 @@ $ npm run typecheck
 > tsc -p tsconfig.json                       (no output: 0 errors)
 
 $ npm test
-# tests 428
+# tests 642
 # suites 0
-# pass 427
+# pass 641
 # fail 0
 # cancelled 0
 # skipped 1
@@ -330,7 +385,7 @@ $ npm test
 
 $ npm run build
 Rebuilding...
-Done in 806ms.                               (public/css/output.css: 14,917 bytes)
+Done in 944ms.                               (public/css/output.css: 26,596 bytes)
 ```
 
 El test omitido es el del apagado con `SIGTERM`: Windows no entrega esa señal a los manejadores de Node, así que aquí se omite y se ejecuta en Linux dentro del CI. El mismo comportamiento se comprueba además dentro del contenedor real (ver 9.1).
@@ -339,9 +394,9 @@ El test omitido es el del apagado con `SIGTERM`: Windows no entrega esa señal a
 
 | Carpeta | Tests | Qué demuestra |
 |---------|------:|---------------|
-| `test/unit` | 86 | Dominio del cliente, **capa de red** (cada fallo: sin conexión, tiempo agotado, 4xx, 5xx, JSON incorrecto) y estado (escrituras en serie, estados, resincronización) |
-| `test/integration` | 67 | El **`index.html` real** en jsdom hablando con un **servidor Express real por HTTP**: añadir, validar, completar, eliminar, filtrar, buscar, editar, foco del teclado, XSS, carga/error/reintento, sin conexión, dos pestañas |
-| `test/server` | 158 | Configuración, validadores, servicios, middlewares, **integración HTTP de cada endpoint y error**, ciclo de vida del proceso (puerto ocupado, negarse a arrancar, apagado ordenado) y el **contrato** con OpenAPI y Postman |
+| `test/unit` | 132 | Dominio del cliente, **capa de red** (cada fallo: sin conexión, tiempo agotado, 4xx, 5xx, JSON incorrecto) y estado (escrituras en serie, estados, resincronización) |
+| `test/integration` | 111 | El **`index.html` real** en jsdom hablando con un **servidor Express real por HTTP**: añadir, validar, completar, eliminar, filtrar, buscar, editar, foco del teclado, XSS, carga/error/reintento, sin conexión, dos pestañas |
+| `test/server` | 282 | Configuración, validadores, servicios, middlewares, **integración HTTP de cada endpoint y error**, ciclo de vida del proceso (puerto ocupado, negarse a arrancar, apagado ordenado) y el **contrato** con OpenAPI y Postman |
 | `test/ai` | 26 | El banco de asistentes de IA, su cliente de API y el constructor de variantes de prompt |
 | `test/docs` | 66 | Todos los enlaces de la documentación se resuelven; el repositorio no contiene secretos ni rutas personales |
 | `test/mcp` | 11 | El servidor MCP habla el protocolo y **no puede leer ni escribir fuera del proyecto** |
@@ -381,10 +436,10 @@ $ npm run test:coverage
 
 ### 8.4 Pruebas de mutación: ¿los tests detectan de verdad los errores?
 
-Un 100 % de cobertura demuestra que las líneas se ejecutaron, no que los tests notarían un error. `tools/quality/mutation-smoke.mjs` introduce 67 fallos deliberados de uno en uno (cliente, capa de red **y servidor**: un 404 que falta, un 200 en vez de 201, un 500 que filtra su mensaje, CORS abierto a `*`...), restaura siempre el código y exige que la suite falle cada vez. Un mutante resultó ser *equivalente* (no puede cambiar el comportamiento) y está documentado en la herramienta en lugar de «matarlo» con un test artificial.
+Un 100 % de cobertura demuestra que las líneas se ejecutaron, no que los tests notarían un error. `tools/quality/mutation-smoke.mjs` define **140 mutantes** (empezó con 67 y creció con cada funcionalidad: persistencia, importar/exportar, estadísticas, la interfaz Planner y el panel). Introduce fallos deliberados de uno en uno (cliente, capa de red **y servidor**: un 404 que falta, un 200 en vez de 201, un 500 que filtra su mensaje, CORS abierto a `*`...), restaura siempre el código y exige que la suite falle cada vez. Un mutante resultó ser *equivalente* (no puede cambiar el comportamiento) y está documentado en la herramienta en lugar de «matarlo» con un test artificial.
 
 <details>
-<summary><code>npm run quality:mutation</code> — 67/67 detectados (pulsa para desplegar)</summary>
+<summary><code>npm run quality:mutation</code> — salida de la ejecución original de 67 mutantes, 67/67 detectados (pulsa para desplegar)</summary>
 
 ```text
 detectado     getStats divide entre cero
@@ -457,6 +512,8 @@ detectado     CORS_ORIGIN admite orígenes con ruta
 
 Mutantes detectados: 67/67
 ```
+
+**Qué se comprobó después de esa ejecución.** Cada lote de mutantes añadido más tarde se ejecutó contra el código final y todos se detectaron: el del servidor (persistencia y Planner), los 12 de la interfaz Planner (tablero, calendario, subtareas, importación) y los 13 del panel y sus filtros. Varios **sobrevivieron** al principio y destaparon tests que faltaban (un periodo de un solo día en el filtro de estadísticas, que el cursor del gráfico se quede con la semana más cercana, y otros); se añadieron los tests y se repitieron los mutantes. **La ejecución completa de los 140 no se repitió de principio a fin tras el último cambio**: ejecuta `npm run quality:mutation` (alrededor de una hora) para reproducirla.
 
 </details>
 
@@ -606,7 +663,7 @@ Todo lo que necesita quien opera el sistema está en [`docs/operations.md`](docs
 | Opción | Estado | Notas |
 |--------|--------|-------|
 | **Contenedor** (`docker compose up --build`, o la imagen publicada en GHCR por el workflow de release) | **Artefacto principal**, verificado aquí | API y frontend en un proceso y un origen. Necesita un host de contenedores |
-| **Vercel** | El frontend es estático; la API puede ejecutarse como función con `api/index.js` | **Solo demostración**: las instancias serverless tienen su propia memoria y se reciclan, así que las tareas pueden desaparecer (ADR 0003 y 0008) |
+| **Vercel + Neon** | El frontend es estático y la API se ejecuta como función con `api/index.js`, guardando las tareas en **PostgreSQL de Neon** | **Funciona con persistencia** cuando hay cadena de conexión (la integración de Neon crea `TASKFLOW_DATABASE_URL`; `DATABASE_URL` también sirve). Sin ella usa memoria, que en serverless **sí** pierde datos: comprueba `GET /api/v1/health` → `"storage":"postgres"` (ADR 0009 y 0008) |
 
 Por qué importa la elección: el servidor es un proceso de larga duración con estado en memoria. Un alojamiento estático no puede ejecutarlo, así que un frontend desplegado allí solo mostraría el estado de error «no se pudo conectar». Ver el [ADR 0008](docs/adr/0008-contenedor-y-despliegue.md).
 
@@ -619,6 +676,7 @@ Una rama `feature/*` por paso, fusionada en `main` con `--no-ff`, cada etapa eti
 | `v0.1-setup` … `v1.0.0` | Fase 1: HTML, CSS (puro y luego Tailwind), JavaScript, accesibilidad, despliegue |
 | `v2.0-ai-01` … `v2.0.0` | Fase 2: desarrollo asistido por IA, refactorización por capas, puertas de calidad, MCP, cabeceras de seguridad |
 | `v3.0.0` | Fase 3: API REST, capa de red en el cliente, contenedor, CI/CD, contrato y documentación de operación |
+| `v3.1.0` | Fase 3, ampliada: tareas tipo Planner, cronómetro, lista / tablero / calendario, importar y exportar, panel de estadísticas, PostgreSQL |
 
 ```bash
 git checkout v1.0.0              # ver el proyecto tal como quedó tras la fase 1
@@ -647,14 +705,19 @@ La fase 2 del curso integra herramientas de IA en el flujo de trabajo. Todo est�
 
 **Limitaciones**
 
-- **Los datos viven en la memoria del servidor** y se pierden al reiniciar; no se comparten entre instancias, así que hay que ejecutar **una sola instancia** (ADR 0003).
+- **Sin `DATABASE_URL`, los datos viven en la memoria del servidor** y se pierden al reiniciar; con ella, las tareas persisten en PostgreSQL (ADR 0009).
+- **Una única lista de tareas compartida:** no hay usuarios, así que cualquiera que alcance la API ve y cambia las mismas tareas.
 - **Todavía no hay autenticación ni autorización:** cualquiera que alcance la API puede cambiar todas las tareas. No la expongas a internet tal cual.
 - El servidor habla HTTP; se espera que TLS lo termine un proxy o la plataforma.
 - La colección de Postman se verifica con el ejecutor del test de contrato; no se ha ejecutado con el Runner de Postman ni con Newman en este entorno.
 - Verificado en Chrome y en jsdom; el diseño adaptable no está cubierto por tests visuales automáticos.
 - Los filtros y la búsqueda no se persisten (a propósito).
+- **Zonas horarias:** las estadísticas comparan fechas en UTC (una tarea completada justo después de medianoche, hora local, puede contar para el día UTC siguiente), mientras que la interfaz usa el calendario local del usuario.
+- El cronómetro en vivo usa el instante de inicio del **servidor**; un reloj mal ajustado en el dispositivo solo desvía el número que se ve mientras corre.
+- El calendario muestra cada tarea solo en su fecha límite (sin rangos de inicio a fin), y arrastrar tarjetas necesita un puntero (los botones dan la misma función con teclado).
+- El panel se comprobó en Chrome de escritorio con datos de ejemplo; su diseño en móvil usa clases adaptables pero no se ha verificado visualmente.
 
-**Hoja de ruta:** base de datos real con migraciones · autenticación · métricas y seguimiento de errores (Sentry) · limitador de peticiones compartido · tests de extremo a extremo en un navegador real (Playwright) · fechas límite · modo oscuro · i18n.
+**Hoja de ruta:** autenticación y datos por usuario · métricas y seguimiento de errores (Sentry) · limitador de peticiones compartido · tests de extremo a extremo en un navegador real (Playwright) · modo oscuro · i18n.
 
 ## 16. Contribuir, seguridad y licencia
 

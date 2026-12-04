@@ -1,6 +1,6 @@
 # 0003. Persistencia en memoria detrás de una interfaz de servicio
 
-**Estado:** Aceptada
+**Estado:** Aceptada para el modo sin base de datos. El modo con PostgreSQL lo recoge el [0009](0009-postgresql-en-neon-detras-de-un-repositorio.md), que cumple el «camino de salida» de este ADR.
 
 ## Contexto
 

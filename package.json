@@ -1,6 +1,6 @@
 {
   "name": "taskflow",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "description": "TaskFlow: gestor de tareas con API REST (Node.js + Express) y frontend en HTML, CSS, JavaScript y Tailwind",
@@ -51,6 +51,7 @@
     "ai:experiment:dry": "node tools/ai-compare/run-experiment.mjs --dry-run"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@eslint/js": "^9.39.5",
     "@modelcontextprotocol/server-filesystem": "^2025.8.21",
     "@types/cors": "^2.8.19",

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Panel de estadísticas de TaskFlow: plazos cumplidos, tiempos de ciclo, tiempo trabajado y carga de trabajo." />
+    <!-- Prefijo de la API REST. Mismo origen por defecto; la CSP (connect-src) solo permite hablar con el propio origen. -->
+    <meta name="api-base-url" content="/api/v1" />
+    <title>Panel de estadísticas · TaskFlow</title>
+    <link rel="stylesheet" href="css/output.css" />
+  </head>
+  <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-primary focus:shadow-lg">
+      Saltar al contenido principal
+    </a>
+    <header class="bg-primary px-4 py-5 text-white">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold">Panel de estadísticas</h1>
+          <p class="text-sm opacity-90">Plazos, tiempos y carga de trabajo de tus tareas.</p>
+        </div>
+        <nav aria-label="Navegación">
+          <a href="index.html" class="inline-flex rounded-lg border border-white/60 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50">← Volver a las tareas</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+      <!-- Filtros: una sola fila sobre el contenido. Todo lo de abajo se recalcula con el mismo filtro -->
+      <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="filters-title">
+        <h2 id="filters-title" class="sr-only">Filtros</h2>
+        <form id="filters" class="flex flex-wrap items-end gap-3" novalidate>
+          <label class="flex flex-col gap-1 text-sm font-semibold">
+            Periodo (fecha de creación)
+            <select id="f-period" class="field">
+              <option value="all" selected>Todo el tiempo</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="30">Últimos 30 días</option>
+              <option value="90">Últimos 90 días</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold">
+            Prioridad
+            <select id="f-priority" class="field">
+              <option value="" selected>Todas</option>
+              <option value="high">Alta</option>
+              <option value="medium">Media</option>
+              <option value="low">Baja</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold">
+            Etiqueta
+            <select id="f-label" class="field"><option value="" selected>Todas</option></select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold">
+            Responsable
+            <select id="f-assignee" class="field"><option value="" selected>Todos</option></select>
+          </label>
+          <button id="f-clear" type="button" class="btn" hidden>Quitar filtros</button>
+          <div class="ml-auto flex items-center gap-2">
+            <p id="updated" class="text-xs text-viz-muted" aria-live="polite"></p>
+            <button id="refresh" type="button" class="btn">Actualizar</button>
+            <a id="export-stats" href="/api/v1/stats" download="estadisticas.json" class="btn">Descargar JSON</a>
+          </div>
+        </form>
+      </section>
+
+      <div id="dash-error" role="alert" hidden>
+        <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p id="dash-error-message"></p>
+          <button id="dash-retry" type="button" class="mt-2 rounded-lg bg-red-600 px-3 py-1 font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300">Reintentar</button>
+        </div>
+      </div>
+
+      <!-- Mientras se recarga, el contenido se queda donde está, atenuado (sin saltos de maquetación) -->
+      <div id="dash-root" class="flex flex-col gap-4 transition-opacity" aria-busy="true">
+        <p id="loading" class="p-6 text-center text-viz-muted" role="status">Cargando estadísticas…</p>
+
+        <!-- La cifra principal (solo una por vista) y los indicadores -->
+        <section class="grid gap-4 lg:grid-cols-[minmax(0,20rem)_1fr]" aria-labelledby="hero-title" hidden id="overview">
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 id="hero-title" class="text-sm font-semibold text-viz-muted">Entregadas a tiempo</h2>
+            <p id="hero-value" class="mt-2 text-5xl font-semibold text-viz-ink">—</p>
+            <p id="hero-sub" class="mt-2 text-sm text-viz-muted"></p>
+          </div>
+          <div id="kpis" class="grid grid-cols-2 gap-3 md:grid-cols-4" role="list" aria-label="Indicadores"></div>
+        </section>
+
+        <div id="charts" class="grid gap-4 md:grid-cols-2" hidden>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-status">
+            <h2 id="t-status" class="text-base font-semibold">Estado de las tareas</h2>
+            <p class="mb-3 text-xs text-viz-muted">Cómo se reparte el trabajo ahora mismo.</p>
+            <div id="card-status"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-deadlines">
+            <h2 id="t-deadlines" class="text-base font-semibold">Cumplimiento de plazos</h2>
+            <p class="mb-3 text-xs text-viz-muted">Tareas completadas con fecha límite: ¿en plazo o con retraso?</p>
+            <div id="card-deadlines"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2" aria-labelledby="t-weekly">
+            <h2 id="t-weekly" class="text-base font-semibold">Tendencia semanal</h2>
+            <p class="mb-3 text-xs text-viz-muted">Tareas creadas y completadas en las últimas 8 semanas (de lunes a domingo).</p>
+            <div id="card-weekly"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-weektime">
+            <h2 id="t-weektime" class="text-base font-semibold">Tiempo trabajado por semana</h2>
+            <p class="mb-3 text-xs text-viz-muted">Tiempo cronometrado en las tareas que se completaron cada semana.</p>
+            <div id="card-weektime"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-cycle">
+            <h2 id="t-cycle" class="text-base font-semibold">Tiempo hasta completar una tarea</h2>
+            <p class="mb-3 text-xs text-viz-muted">Desde que se crea hasta que se completa.</p>
+            <div id="card-cycle"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-priority">
+            <h2 id="t-priority" class="text-base font-semibold">Por prioridad</h2>
+            <p class="mb-3 text-xs text-viz-muted">Tareas totales y completadas.</p>
+            <div id="card-priority"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-checklist">
+            <h2 id="t-checklist" class="text-base font-semibold">Subtareas</h2>
+            <p class="mb-3 text-xs text-viz-muted">Progreso de las listas de subtareas.</p>
+            <div id="card-checklist"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-labels">
+            <h2 id="t-labels" class="text-base font-semibold">Por etiqueta</h2>
+            <p class="mb-3 text-xs text-viz-muted">Las etiquetas con más tareas.</p>
+            <div id="card-labels"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="t-assignees">
+            <h2 id="t-assignees" class="text-base font-semibold">Por responsable</h2>
+            <p class="mb-3 text-xs text-viz-muted">Reparto de tareas entre personas.</p>
+            <div id="card-assignees"></div>
+          </section>
+          <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2" aria-labelledby="t-recent">
+            <h2 id="t-recent" class="text-base font-semibold">Últimas tareas completadas</h2>
+            <p class="mb-3 text-xs text-viz-muted">Cuánto se tardó, cuánto se trabajó y si se cumplió el plazo.</p>
+            <div id="card-recent" class="overflow-x-auto"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="p-4 text-center text-sm text-slate-500">
+      <p>TaskFlow · Panel de estadísticas · El periodo filtra por fecha de creación de la tarea</p>
+    </footer>
+
+    <script type="module" src="js/dashboard/main.js"></script>
+  </body>
+</html>

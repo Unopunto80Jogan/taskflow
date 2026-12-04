@@ -2,220 +2,1693 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TaskFlow API",
-    "version": "3.0.0",
-    "description": "API REST de TaskFlow (gestor de tareas). Recursos sustantivos, verbos HTTP con su semántica (GET seguro e idempotente, POST crea con 201, PUT reemplaza, PATCH modifica, DELETE responde 204) y errores uniformes.\n\nLos datos viven en memoria: se pierden al reiniciar el servidor (persistencia simulada, ver ADR 0003).",
-    "license": { "name": "MIT", "identifier": "MIT" }
+    "version": "3.1.0",
+    "description": "API REST de TaskFlow (gestor de tareas). Recursos sustantivos, verbos HTTP con su semántica (GET seguro e idempotente, POST crea con 201, PUT reemplaza, PATCH modifica, DELETE responde 204) y errores uniformes.\n\nLos datos se guardan en PostgreSQL (Neon) cuando hay `DATABASE_URL`; sin ella viven en memoria y se pierden al reiniciar (ver `GET /health`, campo `storage`).",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
   },
   "servers": [
-    { "url": "http://localhost:3000/api/v1", "description": "Desarrollo local" },
-    { "url": "https://taskflow-eosin-five.vercel.app/api/v1", "description": "Vercel (cuando el backend está desplegado)" }
+    {
+      "url": "http://localhost:3000/api/v1",
+      "description": "Desarrollo local"
+    },
+    {
+      "url": "https://taskflow-eosin-five.vercel.app/api/v1",
+      "description": "Vercel (cuando el backend está desplegado)"
+    }
   ],
   "tags": [
-    { "name": "Tareas", "description": "Gestión de tareas" },
-    { "name": "Salud", "description": "Sondas para orquestadores y monitorización" }
+    {
+      "name": "Tareas",
+      "description": "Gestión de tareas"
+    },
+    {
+      "name": "Salud",
+      "description": "Sondas para orquestadores y monitorización"
+    },
+    {
+      "name": "Cronómetro",
+      "description": "Registro de tiempo por tarea"
+    },
+    {
+      "name": "Importar y exportar",
+      "description": "Copia de seguridad y migración de tareas (JSON y CSV)"
+    },
+    {
+      "name": "Estadísticas",
+      "description": "Indicadores para el panel de análisis"
+    }
   ],
   "paths": {
     "/health": {
       "get": {
-        "tags": ["Salud"],
+        "tags": [
+          "Salud"
+        ],
         "operationId": "getHealth",
         "summary": "Liveness: el proceso está vivo",
         "description": "No se somete al límite de peticiones. Responde 200 mientras el proceso funcione, también durante el apagado.",
         "responses": {
           "200": {
             "description": "El servidor está vivo",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
           }
         }
       }
     },
     "/ready": {
       "get": {
-        "tags": ["Salud"],
+        "tags": [
+          "Salud"
+        ],
         "operationId": "getReady",
         "summary": "Readiness: puede recibir tráfico",
         "description": "200 cuando está listo; 503 mientras se apaga (el balanceador debe dejar de enviarle tráfico).",
         "responses": {
-          "200": { "description": "Listo para recibir tráfico", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } } } },
-          "503": { "description": "Apagándose", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } } } }
+          "200": {
+            "description": "Listo para recibir tráfico",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Apagándose",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/tasks": {
       "get": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "listTasks",
         "summary": "Lista todas las tareas (la más reciente primero)",
         "responses": {
-          "200": { "description": "Lista de tareas (puede estar vacía)", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } } } },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "200": {
+            "description": "Lista de tareas (puede estar vacía)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       },
       "post": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "createTask",
         "summary": "Crea una tarea",
         "description": "No es idempotente: repetirla crea tareas distintas. El título se normaliza (espacios colapsados y recortados).",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCreate" }, "examples": { "completa": { "value": { "title": "Estudiar Express", "priority": "high" } }, "minima": { "value": { "title": "Comprar pan" } } } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              },
+              "examples": {
+                "completa": {
+                  "value": {
+                    "title": "Estudiar Express",
+                    "priority": "high"
+                  }
+                },
+                "minima": {
+                  "value": {
+                    "title": "Comprar pan"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "201": { "description": "Creada", "headers": { "Location": { "description": "URL de la nueva tarea", "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
-          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "201": {
+            "description": "Creada",
+            "headers": {
+              "Location": {
+                "description": "URL de la nueva tarea",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       },
       "delete": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "deleteCompletedTasks",
         "summary": "Borra todas las tareas completadas",
         "description": "Exige `?completed=true`: un DELETE sobre la colección nunca vacía todo por accidente.",
-        "parameters": [{ "name": "completed", "in": "query", "required": true, "schema": { "type": "string", "enum": ["true"] } }],
+        "parameters": [
+          {
+            "name": "completed",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          }
+        ],
         "responses": {
-          "204": { "description": "Borradas (aunque no hubiera ninguna)" },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "204": {
+            "description": "Borradas (aunque no hubiera ninguna)"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       }
     },
     "/tasks/{id}": {
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Identificador de la tarea (UUID)" }],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador de la tarea (UUID)"
+        }
+      ],
       "get": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "getTask",
         "summary": "Obtiene una tarea",
         "responses": {
-          "200": { "description": "La tarea", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "200": {
+            "description": "La tarea",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       },
       "put": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "replaceTask",
         "summary": "Reemplaza una tarea (idempotente)",
         "description": "Sustituye todos los campos editables. Si falta alguno se responde 400 (un reemplazo no adivina lo omitido; para cambios parciales usa PATCH). No crea el recurso si no existe.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskReplace" } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskReplace"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "La tarea reemplazada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
-          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "200": {
+            "description": "La tarea reemplazada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       },
       "patch": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "updateTask",
         "summary": "Modifica parcialmente una tarea",
         "description": "Solo cambia los campos enviados (por ejemplo, marcar como completada sin tocar el título). Al menos un campo.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPatch" }, "examples": { "completar": { "value": { "completed": true } } } } } },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              },
+              "examples": {
+                "completar": {
+                  "value": {
+                    "completed": true
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "La tarea modificada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
-          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "200": {
+            "description": "La tarea modificada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       },
       "delete": {
-        "tags": ["Tareas"],
+        "tags": [
+          "Tareas"
+        ],
         "operationId": "deleteTask",
         "summary": "Elimina una tarea",
         "responses": {
-          "204": { "description": "Eliminada (sin cuerpo)" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "429": { "$ref": "#/components/responses/RateLimited" }
+          "204": {
+            "description": "Eliminada (sin cuerpo)"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
+      }
+    },
+    "/tasks/{id}/timer/start": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador de la tarea (UUID)"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Cronómetro"
+        ],
+        "operationId": "startTimer",
+        "summary": "Arranca el cronómetro",
+        "description": "Pasa la tarea a «en curso». 409 si ya está en marcha o la tarea está completada.",
+        "responses": {
+          "200": {
+            "description": "La tarea con el cronómetro actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/tasks/{id}/timer/stop": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador de la tarea (UUID)"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Cronómetro"
+        ],
+        "operationId": "stopTimer",
+        "summary": "Detiene el cronómetro",
+        "description": "Suma el tiempo transcurrido a `timeSpentMs`. 409 si no estaba en marcha.",
+        "responses": {
+          "200": {
+            "description": "La tarea con el cronómetro actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/tasks/export": {
+      "get": {
+        "tags": [
+          "Importar y exportar"
+        ],
+        "operationId": "exportTasks",
+        "summary": "Exporta todas las tareas",
+        "description": "Descarga un archivo (`Content-Disposition: attachment`). El CSV lleva BOM UTF-8 para Excel y neutraliza las fórmulas (celdas que empiezan por `=`, `+`, `-` o `@`).",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo con las tareas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskExport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/tasks/import": {
+      "post": {
+        "tags": [
+          "Importar y exportar"
+        ],
+        "operationId": "importTasks",
+        "summary": "Importa tareas desde JSON o CSV",
+        "description": "Valida cada campo con las mismas reglas que la API y señala fila y campo del primer error (`tasks[3].dueDate`). Con `mode: replace` se sustituyen todas las tareas existentes en una sola transacción.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              },
+              "examples": {
+                "lista": {
+                  "value": {
+                    "tasks": [
+                      {
+                        "title": "Pagar la luz",
+                        "dueDate": "2026-12-20",
+                        "labels": [
+                          "casa"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "csv": {
+                  "value": {
+                    "format": "csv",
+                    "mode": "merge",
+                    "data": "title,priority\r\nComprar pan,low\r\n"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Importadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "tags": [
+          "Estadísticas"
+        ],
+        "operationId": "getStats",
+        "summary": "Informe de estadísticas",
+        "description": "Plazos cumplidos, tiempos de ciclo, tiempo trabajado, carga por prioridad/etiqueta/responsable y tendencia semanal de las últimas 8 semanas. Los filtros se combinan (todos deben cumplirse) y el periodo se aplica a la fecha de creación de la tarea (UTC). `facets` lista las etiquetas y responsables de TODAS las tareas, para rellenar los selectores.",
+        "responses": {
+          "200": {
+            "description": "Informe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "description": "Solo tareas de esa prioridad"
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Solo tareas con esa etiqueta"
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "description": "Solo tareas de ese responsable"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/IsoDate"
+            },
+            "description": "Creadas desde esta fecha (incluida)"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/IsoDate"
+            },
+            "description": "Creadas hasta esta fecha (incluida)"
+          }
+        ]
       }
     }
   },
   "components": {
     "schemas": {
-      "Priority": { "type": "string", "enum": ["low", "medium", "high"] },
+      "Priority": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
       "Task": {
         "type": "object",
-        "required": ["id", "title", "completed", "priority", "createdAt"],
+        "required": [
+          "id",
+          "title",
+          "description",
+          "completed",
+          "status",
+          "priority",
+          "createdAt",
+          "startDate",
+          "dueDate",
+          "completedAt",
+          "labels",
+          "checklist",
+          "assignee",
+          "timeSpentMs",
+          "timerStartedAt",
+          "recurrence"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "completed": { "type": "boolean" },
-          "priority": { "$ref": "#/components/schemas/Priority" },
-          "createdAt": { "type": "integer", "description": "Milisegundos desde 1970" }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "Derivado de `status === \"done\"`"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "createdAt": {
+            "type": "integer",
+            "description": "Milisegundos desde 1970"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Notas en texto plano (nunca se interpreta como HTML)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "dueDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Sin repetidos (sin distinguir mayúsculas)"
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            }
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/Recurrence"
+          },
+          "completedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Instante en que se completó (ms desde 1970), o null"
+          },
+          "timeSpentMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tiempo registrado con el cronómetro"
+          },
+          "timerStartedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Instante en que arrancó el cronómetro, o null si está parado"
+          }
         }
       },
       "TaskCreate": {
         "type": "object",
-        "required": ["title"],
+        "required": [
+          "title"
+        ],
         "additionalProperties": false,
         "properties": {
-          "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Tras normalizar los espacios" },
-          "priority": { "$ref": "#/components/schemas/Priority", "default": "medium" }
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Tras normalizar los espacios"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority",
+            "default": "medium"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Notas en texto plano (nunca se interpreta como HTML)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "dueDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Sin repetidos (sin distinguir mayúsculas)"
+          },
+          "checklist": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemInput"
+            }
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/Recurrence"
+          }
         }
       },
       "TaskReplace": {
         "type": "object",
-        "required": ["title", "priority", "completed"],
+        "required": [
+          "title",
+          "priority",
+          "completed"
+        ],
         "additionalProperties": false,
         "properties": {
-          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "priority": { "$ref": "#/components/schemas/Priority" },
-          "completed": { "type": "boolean" }
-        }
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Notas en texto plano (nunca se interpreta como HTML)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "dueDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Sin repetidos (sin distinguir mayúsculas)"
+          },
+          "checklist": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemInput"
+            }
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/Recurrence"
+          }
+        },
+        "description": " Obligatorios: title, priority y (status o completed). Los opcionales que se omitan vuelven a su valor por defecto."
       },
       "TaskPatch": {
         "type": "object",
         "minProperties": 1,
         "additionalProperties": false,
         "properties": {
-          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "priority": { "$ref": "#/components/schemas/Priority" },
-          "completed": { "type": "boolean" }
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Notas en texto plano (nunca se interpreta como HTML)"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "dueDate": {
+            "$ref": "#/components/schemas/IsoDate"
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Sin repetidos (sin distinguir mayúsculas)"
+          },
+          "checklist": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemInput"
+            }
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/Recurrence"
+          }
         }
       },
       "Health": {
         "type": "object",
-        "required": ["status", "version", "uptimeSeconds"],
-        "properties": { "status": { "type": "string", "enum": ["ok"] }, "version": { "type": "string" }, "uptimeSeconds": { "type": "integer" } }
+        "required": [
+          "status",
+          "version",
+          "uptimeSeconds",
+          "storage"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "uptimeSeconds": {
+            "type": "integer"
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "postgres",
+              "memory"
+            ],
+            "description": "Almacenamiento configurado: `postgres` (persistente) o `memory` (se pierde al reiniciar)"
+          }
+        }
       },
       "Ready": {
         "type": "object",
-        "required": ["status"],
-        "properties": { "status": { "type": "string", "enum": ["ready", "shutting_down"] } }
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "shutting_down"
+            ]
+          }
+        }
       },
       "FieldError": {
         "type": "object",
-        "required": ["field", "message"],
-        "properties": { "field": { "type": "string" }, "message": { "type": "string" } }
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "Error": {
         "type": "object",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
-            "required": ["code", "message"],
+            "required": [
+              "code",
+              "message"
+            ],
             "properties": {
-              "code": { "type": "string", "description": "Código estable para programas: VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, ROUTE_NOT_FOUND, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, PAYLOAD_TOO_LARGE, RATE_LIMITED, BAD_REQUEST, INTERNAL_ERROR" },
-              "message": { "type": "string", "description": "Texto para personas. En un 500 siempre es genérico: nunca incluye detalles técnicos." },
-              "details": { "type": "array", "items": { "$ref": "#/components/schemas/FieldError" } }
+              "code": {
+                "type": "string",
+                "description": "Código estable para programas: VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, ROUTE_NOT_FOUND, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, PAYLOAD_TOO_LARGE, RATE_LIMITED, BAD_REQUEST, CONFLICT, INTERNAL_ERROR"
+              },
+              "message": {
+                "type": "string",
+                "description": "Texto para personas. En un 500 siempre es genérico: nunca incluye detalles técnicos."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "todo",
+          "in_progress",
+          "done"
+        ],
+        "description": "Estado en el tablero. `done` ⇔ `completed: true`."
+      },
+      "Recurrence": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "daily",
+          "weekly",
+          "monthly",
+          null
+        ],
+        "description": "Si no es null, al completar la tarea nace la siguiente con las fechas desplazadas."
+      },
+      "IsoDate": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "description": "Fecha de calendario AAAA-MM-DD (debe existir), o null."
+      },
+      "ChecklistItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "done"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChecklistItemInput": {
+        "type": "object",
+        "required": [
+          "text",
+          "done"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Opcional: si falta, el servidor lo genera"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TaskExport": {
+        "type": "object",
+        "required": [
+          "format",
+          "version",
+          "exportedAt",
+          "tasks"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "taskflow-tasks"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "exportedAt": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "description": "Dos formas: `tasks` (lista de tareas) o `format` + `data` (un archivo de TaskFlow o texto CSV). Se ignoran `id`, `completed` y el cronómetro; el sistema asigna ids nuevos. Todo o nada: con un error no se importa ninguna tarea. Máximo 500 tareas y 1 MB.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "replace"
+            ],
+            "description": "`merge` (por defecto) añade; `replace` SUSTITUYE todas las tareas existentes."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object"
+            }
+          },
+          "data": {
+            "description": "Archivo JSON de TaskFlow (objeto o lista) o texto CSV."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "imported",
+          "mode"
+        ],
+        "properties": {
+          "imported": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "replace"
+            ]
+          }
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "description": "Informe de estadísticas. Los porcentajes tienen un decimal y son `null` si no hay base para calcularlos. «A tiempo» = completada el día límite o antes (día UTC).",
+        "required": [
+          "generatedAt",
+          "totals",
+          "deadlines",
+          "cycleTime",
+          "timeTracking",
+          "checklist",
+          "byPriority",
+          "byLabel",
+          "byAssignee",
+          "weekly",
+          "recentlyCompleted",
+          "filters",
+          "facets"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "integer"
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "total",
+              "todo",
+              "inProgress",
+              "done",
+              "completionRate",
+              "overdue",
+              "dueToday",
+              "dueNext7Days",
+              "withoutDueDate",
+              "recurring"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "todo": {
+                "type": "integer"
+              },
+              "inProgress": {
+                "type": "integer"
+              },
+              "done": {
+                "type": "integer"
+              },
+              "completionRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "overdue": {
+                "type": "integer"
+              },
+              "dueToday": {
+                "type": "integer"
+              },
+              "dueNext7Days": {
+                "type": "integer"
+              },
+              "withoutDueDate": {
+                "type": "integer"
+              },
+              "recurring": {
+                "type": "integer"
+              }
+            }
+          },
+          "deadlines": {
+            "type": "object",
+            "required": [
+              "evaluated",
+              "onTime",
+              "late",
+              "onTimeRate",
+              "averageDaysLate",
+              "maxDaysLate"
+            ],
+            "properties": {
+              "evaluated": {
+                "type": "integer"
+              },
+              "onTime": {
+                "type": "integer"
+              },
+              "late": {
+                "type": "integer"
+              },
+              "onTimeRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "averageDaysLate": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "maxDaysLate": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "cycleTime": {
+            "type": "object",
+            "required": [
+              "samples",
+              "averageMs",
+              "medianMs",
+              "fastestMs",
+              "slowestMs"
+            ],
+            "properties": {
+              "samples": {
+                "type": "integer"
+              },
+              "averageMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "medianMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "fastestMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "slowestMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "timeTracking": {
+            "type": "object",
+            "required": [
+              "totalMs",
+              "tasksTracked",
+              "averagePerTaskMs",
+              "runningTimers"
+            ],
+            "properties": {
+              "totalMs": {
+                "type": "integer"
+              },
+              "tasksTracked": {
+                "type": "integer"
+              },
+              "averagePerTaskMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "runningTimers": {
+                "type": "integer"
+              }
+            }
+          },
+          "checklist": {
+            "type": "object",
+            "required": [
+              "items",
+              "done",
+              "progressRate"
+            ],
+            "properties": {
+              "items": {
+                "type": "integer"
+              },
+              "done": {
+                "type": "integer"
+              },
+              "progressRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "byPriority": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "total",
+                "done",
+                "timeMs"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "done": {
+                  "type": "integer"
+                },
+                "timeMs": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "byLabel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "total",
+                "done",
+                "timeMs"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "done": {
+                  "type": "integer"
+                },
+                "timeMs": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "byAssignee": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "total",
+                "done",
+                "timeMs"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "done": {
+                  "type": "integer"
+                },
+                "timeMs": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "weekly": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "weekStart",
+                "created",
+                "completed",
+                "timeMs"
+              ],
+              "properties": {
+                "weekStart": {
+                  "$ref": "#/components/schemas/IsoDate"
+                },
+                "created": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                },
+                "timeMs": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "recentlyCompleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "priority",
+                "completedAt",
+                "cycleTimeMs",
+                "timeSpentMs",
+                "dueDate",
+                "onTime",
+                "daysLate"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "priority": {
+                  "$ref": "#/components/schemas/Priority"
+                },
+                "completedAt": {
+                  "type": "integer"
+                },
+                "cycleTimeMs": {
+                  "type": "integer"
+                },
+                "timeSpentMs": {
+                  "type": "integer"
+                },
+                "dueDate": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/IsoDate"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "onTime": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "daysLate": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtros aplicados (los que no se enviaron no aparecen)",
+            "properties": {
+              "priority": {
+                "$ref": "#/components/schemas/Priority"
+              },
+              "label": {
+                "type": "string"
+              },
+              "assignee": {
+                "type": "string"
+              },
+              "from": {
+                "$ref": "#/components/schemas/IsoDate"
+              },
+              "to": {
+                "$ref": "#/components/schemas/IsoDate"
+              }
+            },
+            "additionalProperties": false
+          },
+          "facets": {
+            "type": "object",
+            "required": [
+              "labels",
+              "assignees"
+            ],
+            "properties": {
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assignees": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
             }
           }
         }
       }
     },
     "responses": {
-      "BadRequest": { "description": "Datos no válidos (VALIDATION_ERROR con `details` por campo) o JSON mal formado (INVALID_JSON)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NotFound": { "description": "La tarea no existe (NOT_FOUND)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "PayloadTooLarge": { "description": "Cuerpo mayor de 10 KB", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "UnsupportedMediaType": { "description": "El Content-Type debe ser application/json", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "BadRequest": {
+        "description": "Datos no válidos (VALIDATION_ERROR con `details` por campo) o JSON mal formado (INVALID_JSON)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "La tarea no existe (NOT_FOUND)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "Cuerpo mayor de 10 KB",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "El Content-Type debe ser application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
       "RateLimited": {
         "description": "Demasiadas peticiones",
-        "headers": { "Retry-After": { "description": "Segundos hasta poder reintentar", "schema": { "type": "integer" } } },
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+        "headers": {
+          "Retry-After": {
+            "description": "Segundos hasta poder reintentar",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "La operación no es posible en el estado actual (por ejemplo, arrancar un cronómetro que ya corre)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "CONFLICT",
+                "message": "La operación no es posible en el estado actual de la tarea."
+              }
+            }
+          }
+        }
       }
     }
   }

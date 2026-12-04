@@ -190,7 +190,9 @@ test("PUT reemplaza por completo y es idempotente", async () => {
     const body = { title: " Nueva  tarea ", priority: "high", completed: true };
     const first = await call("PUT", `${API}/tasks/${id}`, body);
     assert.equal(first.status, 200);
-    assert.deepEqual(first.json, { id, title: "Nueva tarea", priority: "high", completed: true, createdAt });
+    assert.equal(first.json.id, id);
+    assert.equal(first.json.createdAt, createdAt);
+    assert.deepEqual([first.json.title, first.json.priority, first.json.completed, first.json.status], ["Nueva tarea", "high", true, "done"]);
     const second = await call("PUT", `${API}/tasks/${id}`, body);
     assert.deepEqual(second.json, first.json, "idempotente");
     assert.equal((await call("GET", `${API}/tasks`)).json.length, 1);
@@ -226,7 +228,9 @@ test("PATCH cambia solo lo enviado (marcar completada sin tocar el título)", as
     const created = (await call("POST", `${API}/tasks`, { title: "Estudiar", priority: "high" })).json;
     const res = await call("PATCH", `${API}/tasks/${created.id}`, { completed: true });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json, { ...created, completed: true });
+    assert.deepEqual({ ...res.json, completedAt: null, status: "todo" }, { ...created, completed: true });
+    assert.equal(res.json.status, "done");
+    assert.equal(typeof res.json.completedAt, "number");
     const back = await call("PATCH", `${API}/tasks/${created.id}`, { completed: false });
     assert.equal(back.json.completed, false);
     assert.equal((await call("PATCH", `${API}/tasks/${created.id}`, { title: "Otro" })).json.priority, "high");
@@ -366,6 +370,7 @@ test("/health y /ready responden 200", async () => {
     assert.equal(health.json.status, "ok");
     assert.match(health.json.version, /^\d+\.\d+\.\d+$/);
     assert.equal(typeof health.json.uptimeSeconds, "number");
+    assert.equal(health.json.storage, "memory", "sin DATABASE_URL se declara que los datos viven en memoria");
     const ready = await call("GET", `${API}/ready`);
     assert.equal(ready.status, 200);
     assert.deepEqual(ready.json, { status: "ready" });
@@ -569,5 +574,123 @@ test("la API tiene prioridad sobre los archivos estáticos", async () => {
     const res = await call("GET", `${API}/tasks`);
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.json));
+  });
+});
+
+// --- Exportar, importar y estadísticas ---------------------------------------------------------------------
+
+test("GET /tasks/export descarga JSON y CSV con su cabecera de descarga", async () => {
+  await withServer({}, async ({ call }) => {
+    await call("POST", `${API}/tasks`, { title: "Exportable", labels: ["a"] });
+    const json = await call("GET", `${API}/tasks/export`);
+    assert.equal(json.status, 200);
+    assert.match(json.headers.get("content-type") ?? "", /application\/json/);
+    assert.match(json.headers.get("content-disposition") ?? "", /^attachment; filename="taskflow-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.equal(json.json.format, "taskflow-tasks");
+    assert.equal(json.json.tasks[0].title, "Exportable");
+
+    const csv = await call("GET", `${API}/tasks/export?format=csv`);
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get("content-type") ?? "", /text\/csv/);
+    assert.match(csv.headers.get("content-disposition") ?? "", /\.csv"$/);
+    assert.ok(csv.text.includes("Exportable"));
+
+    const bad = await call("GET", `${API}/tasks/export?format=xml`);
+    assert.equal(bad.status, 400);
+    assert.equal((await call("POST", `${API}/tasks/export`, {})).status, 405);
+  });
+});
+
+test("POST /tasks/import (merge) añade con ids nuevos y conserva las existentes", async () => {
+  await withServer({}, async ({ call }) => {
+    const existing = await call("POST", `${API}/tasks`, { title: "Ya estaba" });
+    const res = await call("POST", `${API}/tasks/import`, { tasks: [{ id: existing.json.id, title: "Importada 1" }, { title: "Importada 2", status: "done" }] });
+    assert.equal(res.status, 201);
+    assert.deepEqual(res.json, { imported: 2, mode: "merge" });
+    const list = (await call("GET", `${API}/tasks`)).json;
+    assert.deepEqual(list.map((/** @type {any} */ t) => t.title), ["Importada 1", "Importada 2", "Ya estaba"]);
+    assert.equal(new Set(list.map((/** @type {any} */ t) => t.id)).size, 3, "el id del archivo no se reutiliza");
+    assert.equal(list[1].completed, true);
+  });
+});
+
+test("POST /tasks/import (replace) sustituye todo; el modo hay que pedirlo", async () => {
+  await withServer({}, async ({ call }) => {
+    await call("POST", `${API}/tasks`, { title: "Se perderá" });
+    const res = await call("POST", `${API}/tasks/import`, { mode: "replace", tasks: [{ title: "Nueva" }] });
+    assert.deepEqual(res.json, { imported: 1, mode: "replace" });
+    assert.deepEqual((await call("GET", `${API}/tasks`)).json.map((/** @type {any} */ t) => t.title), ["Nueva"]);
+    assert.equal((await call("POST", `${API}/tasks/import`, { mode: "borrar", tasks: [{ title: "x" }] })).status, 400);
+  });
+});
+
+test("importar un CSV exportado reproduce las tareas", async () => {
+  await withServer({}, async ({ call }) => {
+    await call("POST", `${API}/tasks`, { title: "Ida y vuelta", labels: ["x"], dueDate: "2026-12-31", checklist: [{ text: "paso", done: true }] });
+    const csv = (await call("GET", `${API}/tasks/export?format=csv`)).text;
+    const res = await call("POST", `${API}/tasks/import`, { format: "csv", data: csv, mode: "replace" });
+    assert.equal(res.status, 201);
+    const [task] = (await call("GET", `${API}/tasks`)).json;
+    assert.equal(task.title, "Ida y vuelta");
+    assert.deepEqual(task.labels, ["x"]);
+    assert.equal(task.dueDate, "2026-12-31");
+    assert.equal(task.checklist[0].text, "paso");
+  });
+});
+
+test("importar es todo o nada: con un error no se guarda ninguna tarea", async () => {
+  await withServer({}, async ({ call }) => {
+    const res = await call("POST", `${API}/tasks/import`, { tasks: [{ title: "buena" }, { title: "" }] });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, "VALIDATION_ERROR");
+    assert.equal(res.json.error.details[0].field, "tasks[1].title");
+    assert.deepEqual((await call("GET", `${API}/tasks`)).json, []);
+  });
+});
+
+test("la importación admite cuerpos grandes (hasta 1 MB); el resto de rutas siguen limitadas a 10 KB", async () => {
+  await withServer({}, async ({ call }) => {
+    const big = Array.from({ length: 50 }, (_, i) => ({ title: `t${i}`, description: "d".repeat(1500) })); // ≈ 75 KB
+    assert.equal((await call("POST", `${API}/tasks/import`, { tasks: big })).status, 201);
+    assert.equal((await call("POST", `${API}/tasks`, { title: "x", description: "d".repeat(11_000) })).status, 413);
+    const huge = { tasks: [{ title: "x", description: "d".repeat(1_100_000) }] };
+    assert.equal((await call("POST", `${API}/tasks/import`, huge)).status, 413);
+  });
+});
+
+test("GET /stats devuelve el informe y rechaza otros verbos", async () => {
+  await withServer({}, async ({ call }) => {
+    const a = await call("POST", `${API}/tasks`, { title: "A", priority: "high", labels: ["web"] });
+    await call("PATCH", `${API}/tasks/${a.json.id}`, { status: "done" });
+    await call("POST", `${API}/tasks`, { title: "B" });
+    const res = await call("GET", `${API}/stats`);
+    assert.equal(res.status, 200);
+    assert.equal(res.json.totals.total, 2);
+    assert.equal(res.json.totals.done, 1);
+    assert.equal(res.json.totals.completionRate, 50);
+    assert.equal(res.json.byLabel[0].name, "web");
+    assert.equal(res.json.weekly.length, 8);
+    assert.equal(res.json.recentlyCompleted[0].title, "A");
+    assert.equal((await call("DELETE", `${API}/stats`)).status, 405);
+  });
+});
+
+test("GET /stats con filtros: filtra, devuelve las opciones de todas las tareas y rechaza lo inválido", async () => {
+  await withServer({}, async ({ call }) => {
+    await call("POST", `${API}/tasks`, { title: "A", priority: "high", labels: ["web"], assignee: "Ana" });
+    await call("POST", `${API}/tasks`, { title: "B", priority: "low", labels: ["casa"] });
+    const all = (await call("GET", `${API}/stats`)).json;
+    assert.equal(all.totals.total, 2);
+    assert.deepEqual(all.filters, {});
+    const filtered = (await call("GET", `${API}/stats?priority=high&label=web&assignee=Ana`)).json;
+    assert.equal(filtered.totals.total, 1);
+    assert.deepEqual(filtered.filters, { priority: "high", label: "web", assignee: "Ana" });
+    assert.deepEqual(filtered.facets, { labels: ["casa", "web"], assignees: ["Ana"] });
+    assert.equal((await call("GET", `${API}/stats?from=2099-01-01`)).json.totals.total, 0);
+    for (const bad of ["priority=urgente", "foo=1", "from=2026-02-30", "label=a&label=b", "from=2026-12-10&to=2026-12-01"]) {
+      const res = await call("GET", `${API}/stats?${bad}`);
+      assert.equal(res.status, 400, bad);
+      assert.equal(res.json.error.code, "VALIDATION_ERROR");
+    }
   });
 });

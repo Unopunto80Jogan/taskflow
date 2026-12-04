@@ -2,7 +2,7 @@
 // La verdad de los DATOS está en el servidor: cada operación espera su confirmación antes de cambiar el estado
 // (actualización "pesimista"). Mientras tanto la interfaz muestra `busy`; si falla, conserva lo que había y muestra `error`.
 import { DEFAULT_CRITERIA, isStatusFilter, isTask, sanitizeTasks } from "../domain/tasks.js";
-import { MAX_TITLE_LENGTH, ValidationError, isPriority, normalizePriority, validateTitle } from "../domain/validation.js";
+import { MAX_TITLE_LENGTH, ValidationError, isPriority, isStatus, normalizePriority, validateTaskFields, validateTitle } from "../domain/validation.js";
 import { ApiError } from "../api/client.js";
 
 /** @typedef {import("../domain/tasks.js").Task} Task */
@@ -16,6 +16,7 @@ import { ApiError } from "../api/client.js";
  * @property {StatusFilter} status
  * @property {PriorityFilter} priority
  * @property {string} query
+ * @property {string} label Etiqueta exacta o `all`.
  */
 
 /**
@@ -35,6 +36,9 @@ import { ApiError } from "../api/client.js";
  * @property {ActiveCriteria} criteria Filtros activos (se aplican todos a la vez).
  * @property {string | null} editingId Id de la tarea que se está editando, o `null`.
  * @property {string | null} lastAddedId Id de la tarea recién creada (para animarla); `null` en otro caso.
+ * @property {"list" | "board" | "calendar"} view Cómo se muestran las tareas: lista, tablero (por estado) o calendario.
+ * @property {number} monthOffset Meses de diferencia entre el mes del calendario y el actual (0 = el mes actual).
+ * @property {string | null} notice Aviso de éxito para el usuario (por ejemplo, «Importadas 3 tareas»), o `null`.
  */
 
 /** @typedef {(state: Readonly<State>) => void} Listener */
@@ -54,6 +58,9 @@ export function createStore({ api }) {
     criteria: { ...DEFAULT_CRITERIA },
     editingId: null,
     lastAddedId: null,
+    view: "list",
+    monthOffset: 0,
+    notice: null,
   };
   /** @type {Set<Listener>} */
   const listeners = new Set();
@@ -107,7 +114,11 @@ export function createStore({ api }) {
 
   /** Convierte cualquier fallo en el error que se muestra. @param {unknown} error @returns {NetworkError} */
   function toNetworkError(error) {
-    if (error instanceof ApiError) return { message: error.message, retryable: error.retryable };
+    if (error instanceof ApiError) {
+      // Un 400 trae el motivo exacto en `details`: es más útil que el mensaje genérico.
+      const reason = error.status === 400 ? error.details[0]?.message : undefined;
+      return { message: reason ? `${error.message} ${reason}` : error.message, retryable: error.retryable };
+    }
     // Un fallo inesperado (un bug) no se disfraza de problema de red, pero tampoco rompe la interfaz.
     return { message: "Ha ocurrido un error inesperado. Recarga la página e inténtalo de nuevo.", retryable: false };
   }
@@ -132,7 +143,7 @@ export function createStore({ api }) {
     return enqueue(async () => {
       setState({ error: null });
       try {
-        setState(await operation());
+        setState({ ...(await operation()), notice: null });
         return true;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
@@ -141,6 +152,8 @@ export function createStore({ api }) {
           return false;
         }
         setState({ error: toNetworkError(error) });
+        // Un 409 (p. ej. el cronómetro ya estaba en marcha desde otra pestaña) indica que lo que vemos está desfasado.
+        if (error instanceof ApiError && error.status === 409) await refresh();
         return false;
       }
     });
@@ -207,13 +220,20 @@ export function createStore({ api }) {
      * Añade una tarea (la crea el servidor y se pone la primera de la lista).
      * @param {unknown} title
      * @param {unknown} [priority]
+     * @param {import("../domain/validation.js").TaskFieldsInput} [fields] Campos opcionales tipo Planner (notas, fechas, etiquetas...).
      * @returns {Promise<boolean>} `true` si se creó.
-     * @throws {ValidationError} Si el título no es válido: se avisa SIN llamar a la red y el estado no cambia.
+     * @throws {ValidationError} Si el título o algún campo no es válido: se avisa SIN llamar a la red y el estado no cambia.
      */
-    addTask(title, priority) {
+    addTask(title, priority, fields) {
       const checked = validateTitle(title);
       if (!checked.ok) throw new ValidationError(checked.error);
+      /** @type {Record<string, unknown>} */
       const body = { title: checked.value, priority: normalizePriority(priority) };
+      if (fields) {
+        const extra = validateTaskFields(fields);
+        if (!extra.ok) throw new ValidationError(extra.error);
+        Object.assign(body, extra.value);
+      }
       return mutate(async () => {
         const task = asTask(await api.createTask(body));
         return { tasks: [task, ...state.tasks.filter((t) => t.id !== task.id)], lastAddedId: task.id };
@@ -225,6 +245,90 @@ export function createStore({ api }) {
       const current = state.tasks.find((task) => task.id === id);
       if (!current) return Promise.resolve(false);
       return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, { completed: !current.completed }))), lastAddedId: null }));
+    },
+
+    /**
+     * Cambia el estado (por hacer / en curso / hecha) de una tarea. Un estado inválido se ignora.
+     * @param {string} id @param {unknown} status @returns {Promise<boolean>}
+     */
+    setTaskStatus(id, status) {
+      if (!isStatus(status) || !state.tasks.some((task) => task.id === id)) return Promise.resolve(false);
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, { status }))), lastAddedId: null }));
+    },
+
+    /** @param {string} id @returns {Promise<boolean>} */
+    startTimer(id) {
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.startTimer(id))), lastAddedId: null }));
+    },
+
+    /** @param {string} id @returns {Promise<boolean>} */
+    stopTimer(id) {
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.stopTimer(id))), lastAddedId: null }));
+    },
+
+    /**
+     * Marca o desmarca una subtarea.
+     * @param {string} id Tarea. @param {string} itemId Subtarea.
+     * @returns {Promise<boolean>}
+     */
+    toggleChecklistItem(id, itemId) {
+      const current = state.tasks.find((task) => task.id === id);
+      if (!current || !current.checklist.some((item) => item.id === itemId)) return Promise.resolve(false);
+      const checklist = current.checklist.map((item) => (item.id === itemId ? { ...item, done: !item.done } : item));
+      return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, { checklist }))), lastAddedId: null }));
+    },
+
+    /**
+     * Importa tareas de un archivo ya leído (JSON o CSV) y recarga la lista.
+     * @param {{ mode: "merge" | "replace", format: "json" | "csv", data: unknown }} payload
+     * @returns {Promise<boolean>}
+     */
+    importTasks(payload) {
+      return enqueue(async () => {
+        setState({ error: null, notice: null });
+        try {
+          const result = await api.importTasks(payload);
+          const tasks = sanitizeTasks(await api.listTasks());
+          const noun = result.imported === 1 ? "tarea" : "tareas";
+          setState({ tasks, editingId: null, lastAddedId: null, notice: `Se han importado ${result.imported} ${noun}.` });
+          return true;
+        } catch (error) {
+          setState({ error: toNetworkError(error) });
+          return false;
+        }
+      });
+    },
+
+    /**
+     * Cambia la forma de ver las tareas. Un valor inválido se ignora. Al salir de la lista se cierra la edición abierta.
+     * @param {unknown} view
+     */
+    setView(view) {
+      if (view !== "list" && view !== "board" && view !== "calendar") return;
+      setState({ view, editingId: view === "list" ? state.editingId : null, lastAddedId: null });
+    },
+
+    /** Mueve el calendario `delta` meses (negativo = hacia atrás). @param {number} delta */
+    shiftMonth(delta) {
+      if (Number.isInteger(delta) && delta !== 0) setState({ monthOffset: state.monthOffset + delta });
+    },
+
+    /** Vuelve el calendario al mes actual. */
+    resetMonth() {
+      if (state.monthOffset !== 0) setState({ monthOffset: 0 });
+    },
+
+    /**
+     * Abre una tarea en el editor de la lista (desde el tablero o el calendario). Si no existe no hace nada.
+     * @param {string} id
+     */
+    openForEdit(id) {
+      if (state.tasks.some((task) => task.id === id)) setState({ view: "list", editingId: id, lastAddedId: null });
+    },
+
+    /** Cierra el aviso de éxito. */
+    dismissNotice() {
+      if (state.notice) setState({ notice: null });
     },
 
     /** @param {string} id @returns {Promise<boolean>} */
@@ -260,12 +364,12 @@ export function createStore({ api }) {
     /**
      * Guarda los cambios de la tarea en edición y cierra el editor.
      * @param {string} id
-     * @param {{ title?: unknown, priority?: unknown }} changes
+     * @param {{ title?: unknown, priority?: unknown, fields?: import("../domain/validation.js").TaskFieldsInput }} changes
      * @returns {Promise<boolean>}
      * @throws {ValidationError} Si no son válidos: no se llama a la red y el editor sigue abierto.
      */
     saveEdit(id, changes) {
-      /** @type {{ title?: string, priority?: string }} */
+      /** @type {Record<string, unknown>} */
       const body = {};
       if ("title" in changes) {
         const checked = validateTitle(changes.title);
@@ -275,6 +379,11 @@ export function createStore({ api }) {
       if ("priority" in changes) {
         if (!isPriority(changes.priority)) throw new ValidationError("La prioridad no es válida.");
         body.priority = changes.priority;
+      }
+      if (changes.fields) {
+        const extra = validateTaskFields(changes.fields);
+        if (!extra.ok) throw new ValidationError(extra.error);
+        Object.assign(body, extra.value);
       }
       return mutate(async () => ({ tasks: replaceTask(asTask(await api.updateTask(id, body))), editingId: null, lastAddedId: null }));
     },
@@ -301,6 +410,14 @@ export function createStore({ api }) {
      */
     setQuery(query) {
       if (typeof query === "string") setCriteria({ query: query.slice(0, MAX_TITLE_LENGTH) });
+    },
+
+    /**
+     * Filtra por etiqueta (`all` para quitar el filtro).
+     * @param {unknown} label
+     */
+    setLabelFilter(label) {
+      if (typeof label === "string" && label !== "") setCriteria({ label });
     },
 
     /** Quita todos los filtros. */

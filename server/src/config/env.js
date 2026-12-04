@@ -26,6 +26,8 @@ const LOG_LEVELS = ["debug", "info", "warn", "error", "silent"];
  * @property {number} rateLimitWindowMs Duración de la ventana, en milisegundos.
  * @property {boolean | number} trustProxy Valor de `trust proxy` de Express (necesario detrás de un balanceador).
  * @property {number} shutdownTimeoutMs Tiempo máximo para cerrar conexiones al apagar.
+ * @property {string | null} databaseUrl Cadena de conexión de Postgres, o null para guardar en memoria. Contiene una
+ * CONTRASEÑA: nunca se registra, ni se incluye en mensajes de error.
  */
 
 /**
@@ -52,6 +54,26 @@ function parsePositiveInt(value, fallback, name) {
   const n = Number(value);
   if (!/^\d+$/.test(value.trim()) || !Number.isSafeInteger(n) || n < 1) throw new Error(`${name} debe ser un entero positivo (recibido: ${value})`);
   return n;
+}
+
+/**
+ * La cadena de conexión es un secreto: si no es válida, el mensaje de error NO repite su valor.
+ * @param {string | undefined} value
+ * @returns {string | null}
+ */
+function parseDatabaseUrl(value) {
+  const raw = value?.trim();
+  if (!raw) return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("DATABASE_URL no es una URL válida (el valor no se muestra porque contiene una contraseña)");
+  }
+  if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname) {
+    throw new Error("DATABASE_URL debe empezar por postgres:// o postgresql:// e incluir el servidor (el valor no se muestra porque contiene una contraseña)");
+  }
+  return raw;
 }
 
 /**
@@ -106,6 +128,7 @@ export function parseEnv(env) {
     rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60_000, "RATE_LIMIT_WINDOW_MS"),
     trustProxy,
     shutdownTimeoutMs: parsePositiveInt(env.SHUTDOWN_TIMEOUT_MS, 10_000, "SHUTDOWN_TIMEOUT_MS"),
+    databaseUrl: parseDatabaseUrl(env.DATABASE_URL),
   });
 }
 

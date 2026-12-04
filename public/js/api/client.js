@@ -110,7 +110,7 @@ export function createApiClient({ baseUrl = DEFAULT_BASE_URL, fetch: fetchFn = (
       return data;
     },
 
-    /** @param {{ title: string, priority: string }} task @returns {Promise<unknown>} */
+    /** @param {Record<string, unknown>} task @returns {Promise<unknown>} */
     createTask: (task) => request("POST", "/tasks", task),
 
     /** @param {string} id @param {Record<string, unknown>} changes @returns {Promise<unknown>} */
@@ -119,6 +119,34 @@ export function createApiClient({ baseUrl = DEFAULT_BASE_URL, fetch: fetchFn = (
     /** @param {string} id @returns {Promise<void>} */
     async deleteTask(id) {
       await request("DELETE", `/tasks/${encodeURIComponent(id)}`);
+    },
+
+    /** Arranca el cronómetro de una tarea. @param {string} id @returns {Promise<unknown>} */
+    startTimer: (id) => request("POST", `/tasks/${encodeURIComponent(id)}/timer/start`),
+
+    /** Detiene el cronómetro y suma el tiempo. @param {string} id @returns {Promise<unknown>} */
+    stopTimer: (id) => request("POST", `/tasks/${encodeURIComponent(id)}/timer/stop`),
+
+    /**
+     * Importa tareas (JSON o CSV). @param {{ mode: "merge" | "replace", format: "json" | "csv", data: unknown }} payload
+     * @returns {Promise<{ imported: number, mode: string }>}
+     */
+    async importTasks(payload) {
+      const result = /** @type {any} */ (await request("POST", "/tasks/import", payload));
+      if (typeof result?.imported !== "number") throw new ApiError(MESSAGES.INVALID_RESPONSE, { status: 200, code: "INVALID_RESPONSE" });
+      return result;
+    },
+
+    /**
+     * Informe de estadísticas (los datos se validan en quien los dibuja). Los filtros vacíos no se envían.
+     * @param {Record<string, string | undefined>} [filters] priority, label, assignee, from, to
+     * @returns {Promise<any>}
+     */
+    getStats(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(filters)) if (typeof value === "string" && value !== "") query.set(name, value);
+      const text = query.toString(); // (no se usa `size`: no existe en navegadores algo antiguos)
+      return request("GET", text === "" ? "/stats" : `/stats?${text}`);
     },
 
     /** Borra todas las completadas en una sola petición. @returns {Promise<void>} */

@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 /** Importa el adaptador con un entorno controlado (el módulo lee process.env al cargarse). */
 async function loadAdapter(env = {}) {
   const saved = { ...process.env };
-  for (const key of ["PORT", "SERVE_FRONTEND", "TRUST_PROXY", "CORS_ORIGIN", "LOG_LEVEL", "NODE_ENV"]) delete process.env[key];
+  for (const key of ["PORT", "SERVE_FRONTEND", "TRUST_PROXY", "CORS_ORIGIN", "LOG_LEVEL", "NODE_ENV", "DATABASE_URL", "TASKFLOW_DATABASE_URL", "TASKFLOW_POSTGRES_URL", "POSTGRES_URL"]) delete process.env[key];
   Object.assign(process.env, { LOG_LEVEL: "silent", ...env });
   try {
     // El parámetro de la URL evita que Node reutilice el módulo ya cargado con otro entorno
@@ -84,4 +84,19 @@ test("vercel.json redirige /api/* a la función y conserva las cabeceras de segu
   const rule = config.headers.find((h) => h.source === "/(.*)");
   assert.ok(rule.headers.some((h) => h.key === "Content-Security-Policy" && h.value.includes("default-src 'self'")));
   assert.equal(config.outputDirectory, "public");
+});
+
+test("/health declara el almacenamiento: memoria sin base de datos y postgres con TASKFLOW_DATABASE_URL (sin conectar todavía)", async () => {
+  for (const [env, expected] of [
+    [{}, "memory"],
+    [{ TASKFLOW_DATABASE_URL: "postgresql://u:p@ep-ejemplo.neon.tech/neondb" }, "postgres"],
+  ]) {
+    const { base, close } = await serve(await loadAdapter(env));
+    try {
+      const res = await fetch(`${base}/api/v1/health`);
+      assert.equal((await res.json()).storage, expected);
+    } finally {
+      await close();
+    }
+  }
 });
