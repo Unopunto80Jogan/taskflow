@@ -23,5 +23,8 @@ export function createTaskRouter(controller) {
     .delete(controller.remove)
     .all(methodNotAllowed(["GET", "PUT", "PATCH", "DELETE"]));
 
+  router.route("/:id/timer/start").post(controller.startTimer).all(methodNotAllowed(["POST"]));
+  router.route("/:id/timer/stop").post(controller.stopTimer).all(methodNotAllowed(["POST"]));
+
   return router;
 }

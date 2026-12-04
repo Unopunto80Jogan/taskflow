@@ -36,14 +36,19 @@ function violations(schema, value, path = "$") {
   if (schema.$ref) return violations(resolveRef(schema.$ref), value, path);
   const found = [];
   if (schema.enum && !schema.enum.includes(value)) found.push(`${path}: ${JSON.stringify(value)} no está en ${JSON.stringify(schema.enum)}`);
-  const types = { string: (v) => typeof v === "string", integer: (v) => Number.isInteger(v), boolean: (v) => typeof v === "boolean", array: Array.isArray, object: (v) => typeof v === "object" && v !== null && !Array.isArray(v) };
-  if (schema.type && !types[schema.type](value)) return [...found, `${path}: se esperaba ${schema.type} y llegó ${JSON.stringify(value)}`];
-  if (schema.type === "string") {
+  const types = { null: (v) => v === null, string: (v) => typeof v === "string", integer: (v) => Number.isInteger(v), number: (v) => typeof v === "number", boolean: (v) => typeof v === "boolean", array: Array.isArray, object: (v) => typeof v === "object" && v !== null && !Array.isArray(v) };
+  const kinds = [].concat(schema.type ?? []);
+  const kind = kinds.find((candidate) => types[candidate](value));
+  if (kinds.length > 0 && kind === undefined) return [...found, `${path}: se esperaba ${kinds.join(" o ")} y llegó ${JSON.stringify(value)}`];
+  if (kind === "integer" && schema.minimum !== undefined && /** @type {number} */ (value) < schema.minimum) found.push(`${path}: menor que ${schema.minimum}`);
+  if (kind === "string") {
+    if (schema.pattern && !new RegExp(schema.pattern).test(/** @type {string} */ (value))) found.push(`${path}: no cumple el patrón ${schema.pattern}`);
     if (schema.minLength !== undefined && /** @type {string} */ (value).length < schema.minLength) found.push(`${path}: más corto que ${schema.minLength}`);
     if (schema.maxLength !== undefined && /** @type {string} */ (value).length > schema.maxLength) found.push(`${path}: más largo que ${schema.maxLength}`);
   }
-  if (schema.type === "array") /** @type {unknown[]} */ (value).forEach((item, i) => found.push(...violations(schema.items, item, `${path}[${i}]`)));
-  if (schema.type === "object") {
+  if (kind === "array" && schema.maxItems !== undefined && /** @type {unknown[]} */ (value).length > schema.maxItems) found.push(`${path}: más de ${schema.maxItems} elementos`);
+  if (kind === "array") /** @type {unknown[]} */ (value).forEach((item, i) => found.push(...violations(schema.items, item, `${path}[${i}]`)));
+  if (kind === "object") {
     const object = /** @type {Record<string, unknown>} */ (value);
     for (const key of schema.required ?? []) if (!(key in object)) found.push(`${path}: falta ${key}`);
     if (schema.minProperties !== undefined && Object.keys(object).length < schema.minProperties) found.push(`${path}: necesita al menos ${schema.minProperties} propiedades`);
@@ -122,6 +127,12 @@ const PROBES = [
   { op: "updateTask", status: 404, run: (c) => c("PATCH", `${API}/tasks/no-existe`, { completed: true }) },
   { op: "updateTask", status: 413, run: (c) => c("PATCH", `${API}/tasks/x`, JSON.stringify({ title: "x".repeat(20_000) }), { "Content-Type": "application/json" }) },
   { op: "updateTask", status: 415, run: (c) => c("PATCH", `${API}/tasks/x`, "x", { "Content-Type": "text/plain" }) },
+  { op: "startTimer", status: 200, needsTask: true, run: (c, id) => c("POST", `${API}/tasks/${id}/timer/start`) },
+  { op: "startTimer", status: 404, run: (c) => c("POST", `${API}/tasks/no-existe/timer/start`) },
+  { op: "startTimer", status: 409, needsTask: true, run: async (c, id) => (await c("POST", `${API}/tasks/${id}/timer/start`), c("POST", `${API}/tasks/${id}/timer/start`)) },
+  { op: "stopTimer", status: 200, needsTask: true, run: async (c, id) => (await c("POST", `${API}/tasks/${id}/timer/start`), c("POST", `${API}/tasks/${id}/timer/stop`)) },
+  { op: "stopTimer", status: 404, run: (c) => c("POST", `${API}/tasks/no-existe/timer/stop`) },
+  { op: "stopTimer", status: 409, needsTask: true, run: (c, id) => c("POST", `${API}/tasks/${id}/timer/stop`) },
   { op: "deleteTask", status: 204, needsTask: true, run: (c, id) => c("DELETE", `${API}/tasks/${id}`) },
   { op: "deleteTask", status: 404, run: (c) => c("DELETE", `${API}/tasks/999`) },
 ];
@@ -170,6 +181,7 @@ test("contrato: los códigos de error documentados son los que de verdad envía 
       await call("POST", `${API}/tasks`, "x", { "Content-Type": "text/plain" }),
       await call("POST", `${API}/tasks`, JSON.stringify({ title: "x".repeat(20_000) }), { "Content-Type": "application/json" }),
       await call("GET", `${API}/tasks/%E0%A4%A`),
+      await call("POST", `${API}/tasks/${(await call("POST", `${API}/tasks`, { title: "Cronómetro" })).json.id}/timer/stop`),
     ]) {
       if (res.json?.error) sent.add(res.json.error.code);
     }

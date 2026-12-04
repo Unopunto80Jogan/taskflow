@@ -1,107 +1,277 @@
 // Capa de servicios: la lógica de negocio. No sabe nada de Express, HTTP, `req` ni `res`; solo recibe datos y
-// devuelve datos (o lanza errores estándar de JavaScript). Por eso se prueba con tests unitarios sin levantar red.
+// devuelve datos (o lanza errores con un código conocido). Por eso se prueba con tests unitarios sin levantar red.
 //
-// Persistencia SIMULADA en memoria (un array por instancia): los datos se pierden al reiniciar el proceso.
-// La interfaz está pensada para cambiar el array por una base de datos sin tocar controladores ni rutas.
+// La PERSISTENCIA es un repositorio inyectado (`deps.repository`): en memoria para tests y desarrollo, Postgres en
+// producción. El servicio es asíncrono porque una base de datos lo es; con el repositorio en memoria las promesas se
+// resuelven al instante.
 import { randomUUID } from "node:crypto";
+import { addPeriod } from "../domain/dates.js";
+import { createMemoryTaskRepository } from "../repositories/memory.repository.js";
 
-/** Mensaje del error que se lanza cuando un recurso no existe. El middleware de errores lo traduce a HTTP 404. */
+/** Códigos de error de negocio. El middleware de errores los traduce a HTTP (404, 409 y 400). */
 export const NOT_FOUND = "NOT_FOUND";
+export const CONFLICT = "CONFLICT";
+export const INVALID_DATES = "INVALID_DATES";
 
 /**
  * @typedef {"low" | "medium" | "high"} Priority
+ * @typedef {"todo" | "in_progress" | "done"} Status
+ * @typedef {"daily" | "weekly" | "monthly"} Recurrence
+ * @typedef {{ id: string, text: string, done: boolean }} ChecklistItem
  * @typedef {object} Task
  * @property {string} id
  * @property {string} title
- * @property {boolean} completed
+ * @property {string} description Notas en texto plano (nunca HTML).
+ * @property {boolean} completed Derivado de `status === "done"`; se mantiene por compatibilidad con la API v1 original.
+ * @property {Status} status
  * @property {Priority} priority
  * @property {number} createdAt Milisegundos desde 1970.
+ * @property {string | null} startDate `AAAA-MM-DD`.
+ * @property {string | null} dueDate `AAAA-MM-DD`: fecha límite.
+ * @property {number | null} completedAt Instante en que se completó.
+ * @property {string[]} labels
+ * @property {ChecklistItem[]} checklist
+ * @property {string | null} assignee
+ * @property {number} timeSpentMs Tiempo registrado con el cronómetro.
+ * @property {number | null} timerStartedAt Instante en que se arrancó el cronómetro, o null si está parado.
+ * @property {Recurrence | null} recurrence
  */
 
 /**
- * Crea un servicio de tareas con su propio almacén. Las dependencias con efectos (ids y reloj) se inyectan
- * para que los tests sean deterministas.
+ * @typedef {object} TaskInput Campos que puede enviar un cliente (ya validados en la frontera de red).
+ * @property {string} [title]
+ * @property {string} [description]
+ * @property {Priority} [priority]
+ * @property {Status} [status]
+ * @property {boolean} [completed]
+ * @property {string | null} [startDate]
+ * @property {string | null} [dueDate]
+ * @property {string[]} [labels]
+ * @property {Array<{ id?: string, text: string, done: boolean }>} [checklist]
+ * @property {string | null} [assignee]
+ * @property {Recurrence | null} [recurrence]
+ */
+
+/** @param {string} code */
+const fail = (code) => new Error(code);
+
+/**
+ * Crea un servicio de tareas. Las dependencias con efectos (repositorio, ids y reloj) se inyectan para que los tests
+ * sean deterministas.
  * @param {object} [deps]
+ * @param {ReturnType<typeof createMemoryTaskRepository>} [deps.repository]
  * @param {() => string} [deps.generateId]
  * @param {() => number} [deps.now]
  */
-export function createTaskService({ generateId = randomUUID, now = Date.now } = {}) {
-  /** @type {Task[]} La más reciente primero, igual que en la interfaz. */
-  let tasks = [];
+export function createTaskService({ repository = createMemoryTaskRepository(), generateId = randomUUID, now = Date.now } = {}) {
+  /** Subtareas: las que llegan sin id reciben uno. @param {TaskInput["checklist"]} items @returns {ChecklistItem[]} */
+  const withIds = (items = []) => items.map((item) => ({ id: item.id ?? generateId(), text: item.text, done: item.done }));
 
-  /** Los métodos devuelven COPIAS: quien llama no puede alterar el almacén sin pasar por el servicio. @param {Task} task */
-  const copy = (task) => ({ ...task });
+  /** @param {string} id @returns {Promise<Task>} */
+  const mustFind = async (id) => {
+    const task = await repository.findById(id);
+    if (!task) throw fail(NOT_FOUND);
+    return task;
+  };
 
-  /** @param {string} id @returns {number} */
-  const indexOf = (id) => {
-    const index = tasks.findIndex((task) => task.id === id);
-    if (index === -1) throw new Error(NOT_FOUND);
-    return index;
+  /** Una fecha límite anterior al inicio no tiene sentido (se comprueba aquí porque en un PATCH hace falta el valor guardado). @param {Task} task */
+  const assertDates = (task) => {
+    if (task.startDate && task.dueDate && task.dueDate < task.startDate) throw fail(INVALID_DATES);
+  };
+
+  /**
+   * Aplica cambios a una tarea y mantiene sus invariantes: `completed` ⇔ `status === "done"`, `completedAt` solo
+   * mientras esté completada, y el cronómetro se detiene (y se suma el tiempo) al completarla.
+   * @param {Task} task
+   * @param {TaskInput} changes
+   * @returns {Task}
+   */
+  const applyChanges = (task, changes) => {
+    const { completed, checklist, ...rest } = changes;
+    const next = { ...task, ...rest };
+    if (checklist !== undefined) next.checklist = withIds(checklist);
+    if (rest.status === undefined && completed !== undefined) {
+      next.status = completed ? "done" : task.status === "done" ? "todo" : task.status;
+    }
+    next.completed = next.status === "done";
+    if (!task.completed && next.completed) {
+      const at = now();
+      next.completedAt = at;
+      if (next.timerStartedAt !== null) {
+        next.timeSpentMs += Math.max(0, at - next.timerStartedAt);
+        next.timerStartedAt = null;
+      }
+    } else if (task.completed && !next.completed) {
+      next.completedAt = null;
+    }
+    assertDates(next);
+    return next;
+  };
+
+  /** Tarea repetitiva: al completarla nace la siguiente ocurrencia, con las fechas desplazadas y sin progreso. @param {Task} done */
+  const nextOccurrence = async (done) => {
+    if (!done.recurrence) return;
+    const every = done.recurrence;
+    /** @type {Task} */
+    const next = {
+      ...done,
+      id: generateId(),
+      status: "todo",
+      completed: false,
+      createdAt: now(),
+      completedAt: null,
+      startDate: done.startDate ? addPeriod(done.startDate, every) : null,
+      dueDate: done.dueDate ? addPeriod(done.dueDate, every) : null,
+      checklist: done.checklist.map((item) => ({ id: generateId(), text: item.text, done: false })),
+      timeSpentMs: 0,
+      timerStartedAt: null,
+    };
+    await repository.insert(next);
+  };
+
+  /** Guarda el resultado de un cambio y, si acaba de completarse una tarea repetitiva, genera la siguiente. @param {Task} before @param {Task} after */
+  const persist = async (before, after) => {
+    if (!(await repository.update(after))) throw fail(NOT_FOUND);
+    if (!before.completed && after.completed) await nextOccurrence(after);
+    return after;
   };
 
   return {
-    /** @returns {Task[]} */
+    /** @returns {Promise<Task[]>} */
     obtenerTodas() {
-      return tasks.map(copy);
+      return repository.findAll();
     },
 
-    /** @param {string} id @returns {Task} */
+    /** @param {string} id @returns {Promise<Task>} */
     obtenerPorId(id) {
-      return copy(tasks[indexOf(id)]);
+      return mustFind(id);
     },
 
     /**
      * Crea una tarea. Los datos ya vienen validados por la frontera de red.
-     * @param {{ title: string, priority: Priority }} data
-     * @returns {Task}
+     * @param {TaskInput & { title: string, priority: Priority }} data
+     * @returns {Promise<Task>}
      */
-    crearTarea({ title, priority }) {
+    async crearTarea(data) {
+      const at = now();
+      const status = data.status ?? "todo";
       /** @type {Task} */
-      const task = { id: generateId(), title, completed: false, priority, createdAt: now() };
-      tasks = [task, ...tasks];
-      return copy(task);
+      const task = {
+        id: generateId(),
+        title: data.title,
+        description: data.description ?? "",
+        completed: status === "done",
+        status,
+        priority: data.priority,
+        createdAt: at,
+        startDate: data.startDate ?? null,
+        dueDate: data.dueDate ?? null,
+        completedAt: status === "done" ? at : null,
+        labels: data.labels ?? [],
+        checklist: withIds(data.checklist),
+        assignee: data.assignee ?? null,
+        timeSpentMs: 0,
+        timerStartedAt: null,
+        recurrence: data.recurrence ?? null,
+      };
+      assertDates(task);
+      await repository.insert(task);
+      return task;
     },
 
     /**
-     * Reemplazo total (PUT): sustituye todos los campos editables. `id` y `createdAt` no se pueden cambiar.
+     * Reemplazo total (PUT): sustituye todos los campos editables; los opcionales que no lleguen vuelven a su valor
+     * por defecto. `id`, `createdAt`, el tiempo registrado y el cronómetro no se pueden cambiar por aquí.
      * @param {string} id
-     * @param {{ title: string, priority: Priority, completed: boolean }} data
-     * @returns {Task}
+     * @param {TaskInput & { title: string, priority: Priority }} data
+     * @returns {Promise<Task>}
      */
-    reemplazarTarea(id, { title, priority, completed }) {
-      const index = indexOf(id);
-      const updated = { ...tasks[index], title, priority, completed };
-      tasks = tasks.map((task, i) => (i === index ? updated : task));
-      return copy(updated);
+    async reemplazarTarea(id, data) {
+      const before = await mustFind(id);
+      const status = data.status ?? (data.completed ? "done" : "todo");
+      const after = applyChanges(before, {
+        title: data.title,
+        priority: data.priority,
+        status,
+        description: data.description ?? "",
+        startDate: data.startDate ?? null,
+        dueDate: data.dueDate ?? null,
+        labels: data.labels ?? [],
+        checklist: data.checklist ?? [],
+        assignee: data.assignee ?? null,
+        recurrence: data.recurrence ?? null,
+      });
+      return persist(before, after);
     },
 
     /**
      * Modificación parcial (PATCH): solo cambia los campos recibidos.
      * @param {string} id
-     * @param {Partial<{ title: string, priority: Priority, completed: boolean }>} changes
-     * @returns {Task}
+     * @param {TaskInput} changes
+     * @returns {Promise<Task>}
      */
-    actualizarTarea(id, changes) {
-      const index = indexOf(id);
-      const updated = { ...tasks[index], ...changes };
-      tasks = tasks.map((task, i) => (i === index ? updated : task));
-      return copy(updated);
+    async actualizarTarea(id, changes) {
+      const before = await mustFind(id);
+      return persist(before, applyChanges(before, changes));
     },
 
     /** @param {string} id */
-    eliminarTarea(id) {
-      const index = indexOf(id);
-      tasks = tasks.filter((_, i) => i !== index);
+    async eliminarTarea(id) {
+      if (!(await repository.delete(id))) throw fail(NOT_FOUND);
     },
 
-    /** Elimina todas las completadas. @returns {number} Cuántas se eliminaron. */
+    /** Elimina todas las completadas. @returns {Promise<number>} Cuántas se eliminaron. */
     eliminarCompletadas() {
-      const before = tasks.length;
-      tasks = tasks.filter((task) => !task.completed);
-      return before - tasks.length;
+      return repository.deleteCompleted();
+    },
+
+    /**
+     * Arranca el cronómetro. Una tarea completada no se puede cronometrar y un cronómetro ya en marcha no se
+     * reinicia (se perdería el instante de inicio): ambos casos son un conflicto (409).
+     * @param {string} id
+     * @returns {Promise<Task>}
+     */
+    async iniciarCronometro(id) {
+      const before = await mustFind(id);
+      if (before.completed || before.timerStartedAt !== null) throw fail(CONFLICT);
+      const after = { ...before, timerStartedAt: now(), status: /** @type {Status} */ (before.status === "todo" ? "in_progress" : before.status) };
+      await persist(before, after);
+      return after;
+    },
+
+    /**
+     * Detiene el cronómetro y suma el tiempo transcurrido al total de la tarea.
+     * @param {string} id
+     * @returns {Promise<Task>}
+     */
+    async detenerCronometro(id) {
+      const before = await mustFind(id);
+      if (before.timerStartedAt === null) throw fail(CONFLICT);
+      const after = { ...before, timeSpentMs: before.timeSpentMs + Math.max(0, now() - before.timerStartedAt), timerStartedAt: null };
+      await persist(before, after);
+      return after;
+    },
+
+    /**
+     * Sustituye TODO el contenido (importación en modo «reemplazar»). Las tareas ya vienen validadas y completas.
+     * @param {Task[]} tasks
+     */
+    async reemplazarTodas(tasks) {
+      await repository.replaceAll(tasks);
+    },
+
+    /**
+     * Añade tareas importadas (modo «combinar»). Cada una recibe un id nuevo: nunca se confía en los ids de un archivo
+     * (podrían colisionar con tareas existentes o con las de otro usuario).
+     * @param {Task[]} tasks
+     * @returns {Promise<number>} Cuántas se añadieron.
+     */
+    async añadirImportadas(tasks) {
+      for (const task of [...tasks].reverse()) await repository.insert({ ...task, id: generateId() });
+      return tasks.length;
     },
   };
 }
 
-/** Instancia compartida por la aplicación (el "array global en memoria" del enunciado). */
+/** Instancia compartida por la aplicación (con repositorio en memoria) para el arranque sin base de datos. */
 export const taskService = createTaskService();

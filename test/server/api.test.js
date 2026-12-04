@@ -190,7 +190,9 @@ test("PUT reemplaza por completo y es idempotente", async () => {
     const body = { title: " Nueva  tarea ", priority: "high", completed: true };
     const first = await call("PUT", `${API}/tasks/${id}`, body);
     assert.equal(first.status, 200);
-    assert.deepEqual(first.json, { id, title: "Nueva tarea", priority: "high", completed: true, createdAt });
+    assert.equal(first.json.id, id);
+    assert.equal(first.json.createdAt, createdAt);
+    assert.deepEqual([first.json.title, first.json.priority, first.json.completed, first.json.status], ["Nueva tarea", "high", true, "done"]);
     const second = await call("PUT", `${API}/tasks/${id}`, body);
     assert.deepEqual(second.json, first.json, "idempotente");
     assert.equal((await call("GET", `${API}/tasks`)).json.length, 1);
@@ -226,7 +228,9 @@ test("PATCH cambia solo lo enviado (marcar completada sin tocar el título)", as
     const created = (await call("POST", `${API}/tasks`, { title: "Estudiar", priority: "high" })).json;
     const res = await call("PATCH", `${API}/tasks/${created.id}`, { completed: true });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json, { ...created, completed: true });
+    assert.deepEqual({ ...res.json, completedAt: null, status: "todo" }, { ...created, completed: true });
+    assert.equal(res.json.status, "done");
+    assert.equal(typeof res.json.completedAt, "number");
     const back = await call("PATCH", `${API}/tasks/${created.id}`, { completed: false });
     assert.equal(back.json.completed, false);
     assert.equal((await call("PATCH", `${API}/tasks/${created.id}`, { title: "Otro" })).json.priority, "high");

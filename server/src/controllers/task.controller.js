@@ -20,41 +20,51 @@ function badRequest(res, details) {
 export function createTaskController({ taskService }) {
   return {
     /** GET /tasks: lista todas las tareas. @param {import("express").Request} _req @param {import("express").Response} res */
-    list(_req, res) {
-      res.status(200).json(taskService.obtenerTodas());
+    async list(_req, res) {
+      res.status(200).json(await taskService.obtenerTodas());
     },
 
     /** GET /tasks/:id. @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
-    getOne(req, res) {
-      res.status(200).json(taskService.obtenerPorId(req.params.id));
+    async getOne(req, res) {
+      res.status(200).json(await taskService.obtenerPorId(req.params.id));
     },
 
     /** POST /tasks: crea (201 Created + cabecera Location). @param {import("express").Request} req @param {import("express").Response} res */
-    create(req, res) {
+    async create(req, res) {
       const result = validateCreate(req.body);
       if (!result.ok) return badRequest(res, result.errors);
-      const task = taskService.crearTarea(result.value);
+      const task = await taskService.crearTarea(result.value);
       return res.status(201).location(`${req.baseUrl}/${encodeURIComponent(task.id)}`).json(task);
     },
 
     /** PUT /tasks/:id: reemplazo total (idempotente). @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
-    replace(req, res) {
+    async replace(req, res) {
       const result = validateReplace(req.body);
       if (!result.ok) return badRequest(res, result.errors);
-      return res.status(200).json(taskService.reemplazarTarea(req.params.id, result.value));
+      return res.status(200).json(await taskService.reemplazarTarea(req.params.id, result.value));
     },
 
     /** PATCH /tasks/:id: modificación parcial. @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
-    update(req, res) {
+    async update(req, res) {
       const result = validatePatch(req.body);
       if (!result.ok) return badRequest(res, result.errors);
-      return res.status(200).json(taskService.actualizarTarea(req.params.id, result.value));
+      return res.status(200).json(await taskService.actualizarTarea(req.params.id, result.value));
     },
 
     /** DELETE /tasks/:id: 204 No Content. @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
-    remove(req, res) {
-      taskService.eliminarTarea(req.params.id);
+    async remove(req, res) {
+      await taskService.eliminarTarea(req.params.id);
       res.status(204).end();
+    },
+
+    /** POST /tasks/:id/timer/start: arranca el cronómetro (409 si ya corre o la tarea está completada). @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
+    async startTimer(req, res) {
+      res.status(200).json(await taskService.iniciarCronometro(req.params.id));
+    },
+
+    /** POST /tasks/:id/timer/stop: detiene el cronómetro y suma el tiempo (409 si no estaba en marcha). @param {import("express").Request<{ id: string }>} req @param {import("express").Response} res */
+    async stopTimer(req, res) {
+      res.status(200).json(await taskService.detenerCronometro(req.params.id));
     },
 
     /**
@@ -62,11 +72,11 @@ export function createTaskController({ taskService }) {
      * sobre la colección nunca vacíe todo por accidente.
      * @param {import("express").Request} req @param {import("express").Response} res
      */
-    removeCompleted(req, res) {
+    async removeCompleted(req, res) {
       if (req.query.completed !== "true") {
         return badRequest(res, [{ field: "completed", message: "Para borrar en bloque indica ?completed=true." }]);
       }
-      taskService.eliminarCompletadas();
+      await taskService.eliminarCompletadas();
       return res.status(204).end();
     },
   };
