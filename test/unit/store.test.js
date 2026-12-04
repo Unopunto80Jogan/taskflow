@@ -99,9 +99,10 @@ test("estado inicial: sin pedir nada todavía", () => {
     status: "idle",
     busy: false,
     error: null,
-    criteria: { status: "all", priority: "all", query: "" },
+    criteria: { status: "all", priority: "all", query: "", label: "all" },
     editingId: null,
     lastAddedId: null,
+    notice: null,
   });
 });
 
@@ -441,7 +442,7 @@ test("un error de red durante una escritura mientras se edita no pierde el estad
   store.setQuery("zzz");
   api.failNext("updateTask", networkError());
   await store.toggleTask("a");
-  assert.deepEqual(store.getState().criteria, { status: "pending", priority: "all", query: "zzz" });
+  assert.deepEqual(store.getState().criteria, { status: "pending", priority: "all", query: "zzz", label: "all" });
 });
 
 // --- Suscripciones y filtros ---------------------------------------------------------------------------------
@@ -527,7 +528,7 @@ test("clearFilters restablece todos los criterios", async () => {
   store.setPriorityFilter("high");
   store.setQuery("x");
   store.clearFilters();
-  assert.deepEqual(store.getState().criteria, { status: "all", priority: "all", query: "" });
+  assert.deepEqual(store.getState().criteria, { status: "all", priority: "all", query: "", label: "all" });
 });
 
 test("los filtros no se envían al servidor ni lo consultan (son estado de la vista)", async () => {

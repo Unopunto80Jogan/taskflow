@@ -1,7 +1,7 @@
 // Lógica pura de tareas en el CLIENTE: filtrado, búsqueda, estadísticas y saneado de datos externos.
 // Las reglas de escritura (crear, completar, editar, borrar) viven en el servidor; aquí nada usa el DOM ni la red
 // y NINGUNA función muta sus argumentos.
-import { MAX_TITLE_LENGTH, isPriority } from "./validation.js";
+import { MAX_ASSIGNEE_LENGTH, MAX_DESCRIPTION_LENGTH, MAX_LABELS, MAX_LABEL_LENGTH, MAX_TITLE_LENGTH, isIsoDate, isPriority, isRecurrence, isStatus } from "./validation.js";
 
 /** @typedef {import("./validation.js").Priority} Priority */
 
@@ -13,6 +13,17 @@ import { MAX_TITLE_LENGTH, isPriority } from "./validation.js";
  * @property {boolean} completed `true` si está completada.
  * @property {Priority} priority Prioridad.
  * @property {number} createdAt Marca de tiempo de creación, en milisegundos.
+ * @property {string} description Notas (texto plano).
+ * @property {import("./validation.js").Status} status Por hacer, en curso o hecha (`completed` es «status === done»).
+ * @property {string | null} startDate `AAAA-MM-DD`.
+ * @property {string | null} dueDate Fecha límite `AAAA-MM-DD`.
+ * @property {number | null} completedAt Instante en que se completó.
+ * @property {string[]} labels Etiquetas.
+ * @property {Array<{ id: string, text: string, done: boolean }>} checklist Subtareas.
+ * @property {string | null} assignee Responsable.
+ * @property {number} timeSpentMs Tiempo cronometrado (sin contar el tramo en curso).
+ * @property {number | null} timerStartedAt Instante en que arrancó el cronómetro, o `null` si está parado.
+ * @property {import("./validation.js").Recurrence | null} recurrence Repetición.
  */
 
 /** @typedef {"all" | "pending" | "completed"} StatusFilter */
@@ -45,11 +56,12 @@ export function isStatusFilter(value) {
  * @typedef {object} Criteria
  * @property {StatusFilter} [status] Estado: `all`, `pending` o `completed`.
  * @property {PriorityFilter} [priority] Prioridad exacta o `all`.
- * @property {string} [query] Texto a buscar en el título.
+ * @property {string} [query] Texto a buscar (título, notas, etiquetas y responsable).
+ * @property {string} [label] Etiqueta exacta o `all`.
  */
 
 /** Criterios que no filtran nada. */
-export const DEFAULT_CRITERIA = Object.freeze(/** @type {const} */ ({ status: "all", priority: "all", query: "" }));
+export const DEFAULT_CRITERIA = Object.freeze(/** @type {const} */ ({ status: "all", priority: "all", query: "", label: "all" }));
 
 /**
  * Normaliza un texto para buscar: sin tildes, en minúsculas y con los espacios colapsados.
@@ -67,17 +79,17 @@ export function normalizeSearchText(text) {
 }
 
 /**
- * Indica si el título de una tarea contiene TODAS las palabras de la búsqueda (sin importar el orden,
- * las mayúsculas ni las tildes). Una búsqueda vacía coincide con todo.
- * @param {Pick<Task, "title">} task
+ * Indica si una tarea contiene TODAS las palabras de la búsqueda (sin importar el orden, las mayúsculas ni las
+ * tildes) en su título, notas, etiquetas o responsable. Una búsqueda vacía coincide con todo.
+ * @param {Pick<Task, "title"> & Partial<Pick<Task, "description" | "labels" | "assignee">>} task
  * @param {string} query
  * @returns {boolean}
  */
 export function matchesQuery(task, query) {
   const terms = normalizeSearchText(query).split(" ").filter(Boolean);
   if (terms.length === 0) return true;
-  const title = normalizeSearchText(task.title);
-  return terms.every((term) => title.includes(term));
+  const haystack = normalizeSearchText([task.title, task.description, ...(task.labels ?? []), task.assignee].filter(Boolean).join(" "));
+  return terms.every((term) => haystack.includes(term));
 }
 
 /**
@@ -87,11 +99,12 @@ export function matchesQuery(task, query) {
  * @returns {Task[]} Array nuevo; el original no se modifica.
  */
 export function filterTasks(tasks, criteria = {}) {
-  const { status = "all", priority = "all", query = "" } = criteria;
+  const { status = "all", priority = "all", query = "", label = "all" } = criteria;
   return tasks.filter((task) => {
     if (status === "pending" && task.completed) return false;
     if (status === "completed" && !task.completed) return false;
     if (priority !== "all" && task.priority !== priority) return false;
+    if (label !== "all" && !(task.labels ?? []).includes(label)) return false;
     return matchesQuery(task, query);
   });
 }
@@ -102,7 +115,7 @@ export function filterTasks(tasks, criteria = {}) {
  * @returns {boolean}
  */
 export function hasActiveCriteria(criteria) {
-  return (criteria.status ?? "all") !== "all" || (criteria.priority ?? "all") !== "all" || normalizeSearchText(criteria.query) !== "";
+  return (criteria.status ?? "all") !== "all" || (criteria.priority ?? "all") !== "all" || (criteria.label ?? "all") !== "all" || normalizeSearchText(criteria.query) !== "";
 }
 
 /**
@@ -156,7 +169,103 @@ export function sanitizeTasks(raw) {
   for (const item of raw) {
     if (!isTask(item) || seen.has(item.id)) continue;
     seen.add(item.id);
-    result.push({ id: item.id, title: item.title, completed: item.completed, priority: item.priority, createdAt: item.createdAt });
+    result.push(normalizeTask(item));
   }
   return result;
+}
+
+// --- Campos tipo Planner ---------------------------------------------------------------------------------------
+
+/** @param {unknown} value @returns {number | null} */
+const instantOrNull = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+
+/**
+ * Completa una tarea recibida con los valores por defecto de los campos nuevos (y descarta lo que no tenga forma
+ * válida). Así el cliente funciona también con respuestas antiguas que solo traen los campos originales.
+ * Solo se conservan las propiedades conocidas: lo demás se ignora.
+ * @param {Task} item Una tarea que ya pasó `isTask`.
+ * @returns {Task}
+ */
+export function normalizeTask(item) {
+  const raw = /** @type {Record<string, any>} */ (item);
+  const status = isStatus(raw.status) ? raw.status : item.completed ? "done" : "todo";
+  const labels = Array.isArray(raw.labels) ? raw.labels.filter((/** @type {unknown} */ l) => typeof l === "string" && l !== "" && l.length <= MAX_LABEL_LENGTH).slice(0, MAX_LABELS) : [];
+  const checklist = Array.isArray(raw.checklist)
+    ? raw.checklist
+        .filter((/** @type {any} */ c) => c && typeof c.id === "string" && typeof c.text === "string" && c.text !== "" && typeof c.done === "boolean")
+        .map((/** @type {any} */ c) => ({ id: c.id, text: c.text, done: c.done }))
+    : [];
+  return {
+    id: item.id,
+    title: item.title,
+    completed: status === "done",
+    priority: item.priority,
+    createdAt: item.createdAt,
+    description: typeof raw.description === "string" ? raw.description.slice(0, MAX_DESCRIPTION_LENGTH) : "",
+    status,
+    startDate: isIsoDate(raw.startDate) ? raw.startDate : null,
+    dueDate: isIsoDate(raw.dueDate) ? raw.dueDate : null,
+    completedAt: instantOrNull(raw.completedAt),
+    labels,
+    checklist,
+    assignee: typeof raw.assignee === "string" && raw.assignee !== "" && raw.assignee.length <= MAX_ASSIGNEE_LENGTH ? raw.assignee : null,
+    timeSpentMs: instantOrNull(raw.timeSpentMs) ?? 0,
+    timerStartedAt: instantOrNull(raw.timerStartedAt),
+    recurrence: isRecurrence(raw.recurrence) ? raw.recurrence : null,
+  };
+}
+
+/** Fecha ISO (UTC) de un instante. @param {number} ms */
+export const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Situación de una tarea respecto a su fecha límite. Las completadas nunca están «vencidas».
+ * @param {Pick<Task, "dueDate" | "completed">} task
+ * @param {string} today Fecha de hoy `AAAA-MM-DD`.
+ * @returns {"none" | "overdue" | "today" | "soon" | "later"} `soon` = dentro de los próximos 3 días.
+ */
+export function dueState(task, today) {
+  if (task.dueDate === null || task.completed) return "none";
+  if (task.dueDate < today) return "overdue";
+  if (task.dueDate === today) return "today";
+  const soon = isoDay(Date.parse(today) + 3 * 86_400_000);
+  return task.dueDate <= soon ? "soon" : "later";
+}
+
+/** Tiempo cronometrado, incluido el tramo en curso. @param {Pick<Task, "timeSpentMs" | "timerStartedAt">} task @param {number} now */
+export function elapsedMs(task, now) {
+  return task.timeSpentMs + (task.timerStartedAt === null ? 0 : Math.max(0, now - task.timerStartedAt));
+}
+
+/**
+ * «1 h 05 min», «12 min 03 s», «45 s». @param {number} ms
+ * @returns {string}
+ */
+export function formatDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const two = (/** @type {number} */ n) => String(n).padStart(2, "0");
+  if (hours > 0) return `${hours} h ${two(minutes)} min`;
+  if (minutes > 0) return `${minutes} min ${two(seconds)} s`;
+  return `${seconds} s`;
+}
+
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** «2026-12-04» → «4 dic 2026». @param {string} iso */
+export function formatDate(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+/** Subtareas hechas y totales. @param {Pick<Task, "checklist">} task @returns {{ done: number, total: number }} */
+export function checklistProgress(task) {
+  return { done: task.checklist.filter((item) => item.done).length, total: task.checklist.length };
+}
+
+/** Etiquetas distintas de todas las tareas, ordenadas. @param {readonly Task[]} tasks @returns {string[]} */
+export function collectLabels(tasks) {
+  return [...new Set(tasks.flatMap((task) => task.labels))].sort((a, b) => a.localeCompare(b, "es"));
 }

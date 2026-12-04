@@ -110,7 +110,7 @@ export function createApiClient({ baseUrl = DEFAULT_BASE_URL, fetch: fetchFn = (
       return data;
     },
 
-    /** @param {{ title: string, priority: string }} task @returns {Promise<unknown>} */
+    /** @param {Record<string, unknown>} task @returns {Promise<unknown>} */
     createTask: (task) => request("POST", "/tasks", task),
 
     /** @param {string} id @param {Record<string, unknown>} changes @returns {Promise<unknown>} */
@@ -120,6 +120,25 @@ export function createApiClient({ baseUrl = DEFAULT_BASE_URL, fetch: fetchFn = (
     async deleteTask(id) {
       await request("DELETE", `/tasks/${encodeURIComponent(id)}`);
     },
+
+    /** Arranca el cronómetro de una tarea. @param {string} id @returns {Promise<unknown>} */
+    startTimer: (id) => request("POST", `/tasks/${encodeURIComponent(id)}/timer/start`),
+
+    /** Detiene el cronómetro y suma el tiempo. @param {string} id @returns {Promise<unknown>} */
+    stopTimer: (id) => request("POST", `/tasks/${encodeURIComponent(id)}/timer/stop`),
+
+    /**
+     * Importa tareas (JSON o CSV). @param {{ mode: "merge" | "replace", format: "json" | "csv", data: unknown }} payload
+     * @returns {Promise<{ imported: number, mode: string }>}
+     */
+    async importTasks(payload) {
+      const result = /** @type {any} */ (await request("POST", "/tasks/import", payload));
+      if (typeof result?.imported !== "number") throw new ApiError(MESSAGES.INVALID_RESPONSE, { status: 200, code: "INVALID_RESPONSE" });
+      return result;
+    },
+
+    /** Informe de estadísticas (los datos se validan en quien los dibuja). @returns {Promise<any>} */
+    getStats: () => request("GET", "/stats"),
 
     /** Borra todas las completadas en una sola petición. @returns {Promise<void>} */
     async clearCompleted() {
