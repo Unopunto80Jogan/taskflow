@@ -168,3 +168,62 @@ test("una tarea completada sin completedAt (dato antiguo) no rompe ni cuenta en 
   assert.equal(stats.cycleTime.samples, 0);
   assert.equal(stats.deadlines.evaluated, 0);
 });
+
+// --------------------------------------------------------------------------------------------- filtros del informe
+
+import { buildReport, filterForStats } from "../../server/src/domain/stats.js";
+import { validateStatsQuery } from "../../server/src/validators/stats.validator.js";
+
+test("filterForStats combina prioridad, etiqueta, responsable y periodo de creación (extremos incluidos)", () => {
+  const tasks = [
+    task({ id: "a", priority: "high", labels: ["web"], assignee: "Ana", createdAt: Date.UTC(2026, 11, 1, 23, 59) }),
+    task({ id: "b", priority: "high", labels: ["web", "casa"], assignee: "Luis", createdAt: Date.UTC(2026, 11, 3) }),
+    task({ id: "c", priority: "low", labels: ["casa"], assignee: "Ana", createdAt: Date.UTC(2026, 11, 3, 8) }),
+    task({ id: "d", createdAt: Date.UTC(2026, 10, 1) }),
+  ];
+  const ids = (filters) => filterForStats(tasks, filters).map((t) => t.id);
+  assert.deepEqual(ids({}), ["a", "b", "c", "d"]);
+  assert.deepEqual(ids({ priority: "high" }), ["a", "b"]);
+  assert.deepEqual(ids({ label: "web" }), ["a", "b"]);
+  assert.deepEqual(ids({ label: "casa", assignee: "Ana" }), ["c"]);
+  assert.deepEqual(ids({ from: "2026-12-01", to: "2026-12-01" }), ["a"], "periodo de un solo día");
+  assert.deepEqual(ids({ from: "2026-12-02" }), ["b", "c"]);
+  assert.deepEqual(ids({ to: "2026-11-30" }), ["d"]);
+  assert.deepEqual(ids({ priority: "high", label: "web", from: "2026-12-02" }), ["b"]);
+  assert.deepEqual(ids({ assignee: "Nadie" }), []);
+});
+
+test("buildReport calcula con las tareas filtradas pero ofrece las opciones de TODAS", () => {
+  const tasks = [task({ id: "a", priority: "high", labels: ["web", "Árbol"], assignee: "Ana" }), task({ id: "b", labels: ["casa"], assignee: "Zoe" }), task({ id: "c" })];
+  const report = buildReport(tasks, { priority: "high" }, NOW);
+  assert.equal(report.totals.total, 1);
+  assert.deepEqual(report.filters, { priority: "high" });
+  assert.deepEqual(report.facets, { labels: ["Árbol", "casa", "web"], assignees: ["Ana", "Zoe"] });
+  assert.equal(buildReport([], {}, NOW).totals.total, 0);
+});
+
+test("validateStatsQuery acepta filtros válidos, ignora los vacíos y recorta espacios", () => {
+  assert.deepEqual(validateStatsQuery({}), { ok: true, value: {} });
+  assert.deepEqual(validateStatsQuery({ priority: "low", label: " web ", assignee: "Ana", from: "2026-12-01", to: "2026-12-31" }), {
+    ok: true,
+    value: { priority: "low", label: "web", assignee: "Ana", from: "2026-12-01", to: "2026-12-31" },
+  });
+  assert.deepEqual(validateStatsQuery({ priority: "", label: "" }), { ok: true, value: {} });
+});
+
+test("validateStatsQuery rechaza lo desconocido, repetido o fuera de rango", () => {
+  const fields = (query) => {
+    const result = validateStatsQuery(query);
+    return result.ok ? [] : result.errors.map((e) => e.field);
+  };
+  assert.deepEqual(fields({ otro: "x" }), ["otro"]);
+  assert.deepEqual(fields({ priority: "urgente" }), ["priority"]);
+  assert.deepEqual(fields({ priority: ["low", "high"] }), ["priority"]);
+  assert.deepEqual(fields({ label: "x".repeat(31) }), ["label"]);
+  assert.deepEqual(fields({ assignee: "x".repeat(61) }), ["assignee"]);
+  assert.deepEqual(fields({ from: "2026-02-30" }), ["from"]);
+  assert.deepEqual(fields({ to: "ayer" }), ["to"]);
+  assert.deepEqual(fields({ from: "2026-12-10", to: "2026-12-01" }), ["to"]);
+  assert.deepEqual(fields({ from: "2026-12-01", to: "2026-12-01" }), [], "un periodo de un solo día es válido");
+  assert.deepEqual(fields({ label: " " }), ["label"], "solo espacios = vacío tras recortar");
+});

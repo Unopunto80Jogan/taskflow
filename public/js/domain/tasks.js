@@ -341,3 +341,26 @@ export function tasksByDueDate(tasks) {
   }
   return byDate;
 }
+
+/** Fecha de hoy en el calendario LOCAL del usuario (`AAAA-MM-DD`). @param {number} ms */
+export function localDay(ms) {
+  const date = new Date(ms);
+  const two = (/** @type {number} */ n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/**
+ * Duración larga y compacta, para tiempos de ciclo: «45 s», «12 min», «5 h 30 min», «3 d 4 h». `null` → «—».
+ * @param {number | null} ms
+ */
+export function formatSpan(ms) {
+  if (ms === null) return "—";
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total} s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+  const days = Math.floor(hours / 24);
+  return hours % 24 === 0 ? `${days} d` : `${days} d ${hours % 24} h`;
+}

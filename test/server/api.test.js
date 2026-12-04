@@ -674,3 +674,23 @@ test("GET /stats devuelve el informe y rechaza otros verbos", async () => {
     assert.equal((await call("DELETE", `${API}/stats`)).status, 405);
   });
 });
+
+test("GET /stats con filtros: filtra, devuelve las opciones de todas las tareas y rechaza lo inválido", async () => {
+  await withServer({}, async ({ call }) => {
+    await call("POST", `${API}/tasks`, { title: "A", priority: "high", labels: ["web"], assignee: "Ana" });
+    await call("POST", `${API}/tasks`, { title: "B", priority: "low", labels: ["casa"] });
+    const all = (await call("GET", `${API}/stats`)).json;
+    assert.equal(all.totals.total, 2);
+    assert.deepEqual(all.filters, {});
+    const filtered = (await call("GET", `${API}/stats?priority=high&label=web&assignee=Ana`)).json;
+    assert.equal(filtered.totals.total, 1);
+    assert.deepEqual(filtered.filters, { priority: "high", label: "web", assignee: "Ana" });
+    assert.deepEqual(filtered.facets, { labels: ["casa", "web"], assignees: ["Ana"] });
+    assert.equal((await call("GET", `${API}/stats?from=2099-01-01`)).json.totals.total, 0);
+    for (const bad of ["priority=urgente", "foo=1", "from=2026-02-30", "label=a&label=b", "from=2026-12-10&to=2026-12-01"]) {
+      const res = await call("GET", `${API}/stats?${bad}`);
+      assert.equal(res.status, 400, bad);
+      assert.equal(res.json.error.code, "VALIDATION_ERROR");
+    }
+  });
+});

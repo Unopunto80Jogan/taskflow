@@ -11,6 +11,7 @@ import {
   getStats,
   groupByStatus,
   hasActiveCriteria,
+  localDay,
   monthGrid,
   monthOf,
   monthTitle,
@@ -33,11 +34,7 @@ const CALENDAR_DAY_LIMIT = 3;
 const RECURRENCE_LABEL = { daily: "Cada día", weekly: "Cada semana", monthly: "Cada mes" };
 
 /** Fecha de hoy (calendario LOCAL del usuario) en formato AAAA-MM-DD. @param {number} now */
-export function localToday(now) {
-  const date = new Date(now);
-  const two = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
+export const localToday = localDay;
 
 /** Texto de la fecha límite según su situación. @param {string} date @param {ReturnType<typeof dueState>} state */
 function dueText(date, state) {

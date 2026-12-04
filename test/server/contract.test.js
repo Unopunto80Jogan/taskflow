@@ -142,6 +142,7 @@ const PROBES = [
   { op: "importTasks", status: 413, run: (c) => c("POST", `${API}/tasks/import`, JSON.stringify({ tasks: [{ title: "x", description: "x".repeat(1_100_000) }] }), { "Content-Type": "application/json" }) },
   { op: "importTasks", status: 415, run: (c) => c("POST", `${API}/tasks/import`, "x", { "Content-Type": "text/plain" }) },
   { op: "getStats", status: 200, run: (c) => c("GET", `${API}/stats`) },
+  { op: "getStats", status: 400, run: (c) => c("GET", `${API}/stats?priority=urgente`) },
   { op: "deleteTask", status: 204, needsTask: true, run: (c, id) => c("DELETE", `${API}/tasks/${id}`) },
   { op: "deleteTask", status: 404, run: (c) => c("DELETE", `${API}/tasks/999`) },
 ];

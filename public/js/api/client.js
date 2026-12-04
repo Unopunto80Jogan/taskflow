@@ -137,8 +137,17 @@ export function createApiClient({ baseUrl = DEFAULT_BASE_URL, fetch: fetchFn = (
       return result;
     },
 
-    /** Informe de estadísticas (los datos se validan en quien los dibuja). @returns {Promise<any>} */
-    getStats: () => request("GET", "/stats"),
+    /**
+     * Informe de estadísticas (los datos se validan en quien los dibuja). Los filtros vacíos no se envían.
+     * @param {Record<string, string | undefined>} [filters] priority, label, assignee, from, to
+     * @returns {Promise<any>}
+     */
+    getStats(filters = {}) {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(filters)) if (typeof value === "string" && value !== "") query.set(name, value);
+      const text = query.toString(); // (no se usa `size`: no existe en navegadores algo antiguos)
+      return request("GET", text === "" ? "/stats" : `/stats?${text}`);
+    },
 
     /** Borra todas las completadas en una sola petición. @returns {Promise<void>} */
     async clearCompleted() {

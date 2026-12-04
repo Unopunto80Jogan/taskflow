@@ -576,7 +576,7 @@
         ],
         "operationId": "getStats",
         "summary": "Informe de estadísticas",
-        "description": "Plazos cumplidos, tiempos de ciclo, tiempo trabajado, carga por prioridad/etiqueta/responsable y tendencia semanal de las últimas 8 semanas.",
+        "description": "Plazos cumplidos, tiempos de ciclo, tiempo trabajado, carga por prioridad/etiqueta/responsable y tendencia semanal de las últimas 8 semanas. Los filtros se combinan (todos deben cumplirse) y el periodo se aplica a la fecha de creación de la tarea (UTC). `facets` lista las etiquetas y responsables de TODAS las tareas, para rellenar los selectores.",
         "responses": {
           "200": {
             "description": "Informe",
@@ -588,10 +588,69 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "description": "Solo tareas de esa prioridad"
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "description": "Solo tareas con esa etiqueta"
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "description": "Solo tareas de ese responsable"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/IsoDate"
+            },
+            "description": "Creadas desde esta fecha (incluida)"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/IsoDate"
+            },
+            "description": "Creadas hasta esta fecha (incluida)"
+          }
+        ]
       }
     }
   },
@@ -1162,7 +1221,9 @@
           "byLabel",
           "byAssignee",
           "weekly",
-          "recentlyCompleted"
+          "recentlyCompleted",
+          "filters",
+          "facets"
         ],
         "properties": {
           "generatedAt": {
@@ -1504,6 +1565,49 @@
                     "integer",
                     "null"
                   ]
+                }
+              }
+            }
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtros aplicados (los que no se enviaron no aparecen)",
+            "properties": {
+              "priority": {
+                "$ref": "#/components/schemas/Priority"
+              },
+              "label": {
+                "type": "string"
+              },
+              "assignee": {
+                "type": "string"
+              },
+              "from": {
+                "$ref": "#/components/schemas/IsoDate"
+              },
+              "to": {
+                "$ref": "#/components/schemas/IsoDate"
+              }
+            },
+            "additionalProperties": false
+          },
+          "facets": {
+            "type": "object",
+            "required": [
+              "labels",
+              "assignees"
+            ],
+            "properties": {
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assignees": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               }
             }

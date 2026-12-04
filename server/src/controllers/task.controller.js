@@ -2,8 +2,9 @@
 // valida en la frontera, invoca al servicio con datos limpios y da forma a la respuesta HTTP.
 // Un controlador debe ser DELGADO: aquí no hay lógica de negocio.
 import { isoDateOf } from "../domain/dates.js";
-import { computeStats } from "../domain/stats.js";
+import { buildReport } from "../domain/stats.js";
 import { parseImport, toCsv, toJson } from "../services/transfer.js";
+import { validateStatsQuery } from "../validators/stats.validator.js";
 import { validateCreate, validatePatch, validateReplace } from "../validators/task.validator.js";
 
 /**
@@ -99,9 +100,14 @@ export function createTaskController({ taskService, now = Date.now }) {
       return res.status(201).json({ imported, mode });
     },
 
-    /** GET /stats: informe de estadísticas. @param {import("express").Request} _req @param {import("express").Response} res */
-    async stats(_req, res) {
-      res.status(200).json(computeStats(await taskService.obtenerTodas(), now()));
+    /**
+     * GET /stats: informe de estadísticas, con filtros opcionales (priority, label, assignee, from, to).
+     * @param {import("express").Request} req @param {import("express").Response} res
+     */
+    async stats(req, res) {
+      const filters = validateStatsQuery(/** @type {Record<string, unknown>} */ (req.query));
+      if (!filters.ok) return badRequest(res, filters.errors);
+      return res.status(200).json(buildReport(await taskService.obtenerTodas(), filters.value, now()));
     },
 
     /**

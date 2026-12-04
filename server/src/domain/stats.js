@@ -175,3 +175,50 @@ export function computeStats(tasks, now) {
     recentlyCompleted,
   };
 }
+
+// --- Informe con filtros (lo que consume el panel) -------------------------------------------------------------
+
+/**
+ * @typedef {object} StatsFilters
+ * @property {"low" | "medium" | "high"} [priority]
+ * @property {string} [label] Etiqueta exacta.
+ * @property {string} [assignee] Responsable exacto.
+ * @property {string} [from] Fecha de creación mínima (`AAAA-MM-DD`, incluida).
+ * @property {string} [to] Fecha de creación máxima (`AAAA-MM-DD`, incluida).
+ */
+
+/**
+ * Se queda con las tareas que cumplen TODOS los filtros. El periodo (`from`/`to`) se aplica a la fecha de creación
+ * (en UTC, como el resto de fechas de las estadísticas).
+ * @param {Task[]} tasks @param {StatsFilters} filters
+ */
+export function filterForStats(tasks, filters) {
+  return tasks.filter((task) => {
+    if (filters.priority !== undefined && task.priority !== filters.priority) return false;
+    if (filters.label !== undefined && !task.labels.includes(filters.label)) return false;
+    if (filters.assignee !== undefined && task.assignee !== filters.assignee) return false;
+    const created = isoDateOf(task.createdAt);
+    if (filters.from !== undefined && created < filters.from) return false;
+    if (filters.to !== undefined && created > filters.to) return false;
+    return true;
+  });
+}
+
+/** Valores distintos, ordenados (para rellenar los selectores del panel). @param {string[]} values */
+const distinctSorted = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b, "es"));
+
+/**
+ * Informe completo: las estadísticas de las tareas filtradas, los filtros aplicados y las opciones disponibles
+ * (calculadas sobre TODAS las tareas, para que un filtro nunca esconda las opciones que permitirían quitarlo).
+ * @param {Task[]} tasks Todas las tareas. @param {StatsFilters} filters @param {number} now
+ */
+export function buildReport(tasks, filters, now) {
+  return {
+    ...computeStats(filterForStats(tasks, filters), now),
+    filters,
+    facets: {
+      labels: distinctSorted(tasks.flatMap((task) => task.labels)),
+      assignees: distinctSorted(tasks.flatMap((task) => (task.assignee === null ? [] : [task.assignee]))),
+    },
+  };
+}

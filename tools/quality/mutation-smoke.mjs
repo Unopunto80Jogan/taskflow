@@ -164,6 +164,20 @@ const MUTANTS = [
   { name: "Planner: la importación no limita el tamaño del archivo", file: "public/js/app.js", find: "file.size > MAX_IMPORT_BYTES", to: "file.size > Infinity" },
   { name: "Planner: el calendario no resume los días con muchas tareas", file: "public/js/ui/view.js", find: "const CALENDAR_DAY_LIMIT = 3;", to: "const CALENDAR_DAY_LIMIT = 300;" },
   { name: "Planner: las vistas no se alternan (siempre la lista)", file: "public/js/ui/view.js", find: "list.hidden = state.view !== \"list\";", to: "list.hidden = false;" },
+  // --- Panel de estadísticas: filtros del servidor y gráficos del cliente ---------------------------------
+  { name: "Panel: el periodo excluye el último día (to exclusivo)", file: "server/src/domain/stats.js", find: "created > filters.to) return false;", to: "created >= filters.to) return false;", tests: SERVER },
+  { name: "Panel: el periodo excluye el primer día (from exclusivo)", file: "server/src/domain/stats.js", find: "created < filters.from) return false;", to: "created <= filters.from) return false;", tests: SERVER },
+  { name: "Panel: las opciones del selector salen de las tareas filtradas", file: "server/src/domain/stats.js", find: "labels: distinctSorted(tasks.flatMap((task) => task.labels)),", to: "labels: distinctSorted(filterForStats(tasks, filters).flatMap((task) => task.labels)),", tests: SERVER },
+  { name: "Panel: el filtro por etiqueta se invierte", file: "server/src/domain/stats.js", find: "!task.labels.includes(filters.label)", to: "task.labels.includes(filters.label)", tests: SERVER },
+  { name: "Panel: un periodo de un solo día se rechaza (to <= from)", file: "server/src/validators/stats.validator.js", find: "value.to < value.from", to: "value.to <= value.from", tests: SERVER },
+  { name: "Panel: se aceptan parámetros desconocidos", file: "server/src/validators/stats.validator.js", find: "if (!ALLOWED.includes(key))", to: "if (false)", tests: SERVER },
+  { name: "Panel: el porcentaje se escribe en bloques demasiado estrechos", file: "public/js/dashboard/charts.js", find: "if (share >= 14)", to: "if (share >= 0)" },
+  { name: "Panel: una barra de valor 0 desaparece (mínimo 2 %)", file: "public/js/dashboard/charts.js", find: "Math.max(2, (row.value / max) * 100)", to: "Math.max(0, (row.value / max) * 100)" },
+  { name: "Panel: el cursor elige la semana anterior en vez de la más cercana", file: "public/js/dashboard/charts.js", find: "Math.round(((px - m.l)", to: "Math.floor(((px - m.l)" },
+  { name: "Panel: los conteos admiten marcas decimales", file: "public/js/dashboard/charts.js", find: "const step = integer ? Math.max(1, found) : found;", to: "const step = found;" },
+  { name: "Panel: una respuesta antigua pisa a la reciente", file: "public/js/dashboard/dashboard.js", find: "if (mine !== sequence) return false; // llegó", to: "if (false) return false; // llegó" },
+  { name: "Panel: «Quitar filtros» siempre oculto", file: "public/js/dashboard/dashboard.js", find: "clearButton.hidden = Object.keys(filters).length === 0;", to: "clearButton.hidden = true;" },
+  { name: "Panel: el tooltip puede salirse de la ventana", file: "public/js/dashboard/charts.js", find: "Math.min(x + 12, viewport - width - 8)", to: "x + 12" },
 ];
 
 const originals = new Map();
