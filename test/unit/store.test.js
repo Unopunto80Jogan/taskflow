@@ -102,6 +102,8 @@ test("estado inicial: sin pedir nada todavía", () => {
     criteria: { status: "all", priority: "all", query: "", label: "all" },
     editingId: null,
     lastAddedId: null,
+    view: "list",
+    monthOffset: 0,
     notice: null,
   });
 });

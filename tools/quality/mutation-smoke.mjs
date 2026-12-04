@@ -151,6 +151,19 @@ const MUTANTS = [
   { name: "el modo de importación no se valida", file: "server/src/controllers/task.controller.js", find: "if (mode !== \"merge\" && mode !== \"replace\") return", to: "if (false) return", tests: SERVER },
   { name: "el límite de 1 MB de la importación no se aplica a otras rutas", file: "server/src/app.js", find: "req.path === \"/tasks/import\" ? importJson", to: "true ? importJson", tests: SERVER },
   { name: "la variable de Neon con prefijo no se reconoce", file: "server/src/config/vercel-env.js", find: "\"TASKFLOW_DATABASE_URL\",", to: "", tests: SERVER },
+  // --- Cliente: pantalla Planner (tablero, calendario, cronómetro, importación) ---------------------------
+  { name: "Planner: el tablero mete todas las tareas en «por hacer»", file: "public/js/domain/tasks.js", find: "groups[task.status].push(task);", to: "groups.todo.push(task);" },
+  { name: "Planner: la semana del calendario empieza en domingo", file: "public/js/domain/tasks.js", find: "const offset = (new Date(first).getUTCDay() + 6) % 7;", to: "const offset = new Date(first).getUTCDay();" },
+  { name: "Planner: una tarea con fecha de hoy se marca como vencida", file: "public/js/domain/tasks.js", find: "if (task.dueDate < today) return \"overdue\";", to: "if (task.dueDate <= today) return \"overdue\";" },
+  { name: "Planner: una tarea completada puede estar vencida", file: "public/js/domain/tasks.js", find: "if (task.dueDate === null || task.completed) return \"none\";", to: "if (task.dueDate === null) return \"none\";" },
+  { name: "Planner: la duración no cambia a horas", file: "public/js/domain/tasks.js", find: "if (hours > 0) return", to: "if (hours > 99) return" },
+  { name: "Planner: las tareas sin fecha aparecen en el calendario", file: "public/js/domain/tasks.js", find: "if (task.dueDate === null) continue;", to: "" },
+  { name: "Planner: salir de la lista no cierra la edición", file: "public/js/state/store.js", find: "editingId: view === \"list\" ? state.editingId : null,", to: "editingId: state.editingId," },
+  { name: "Planner: marcar una subtarea no la invierte", file: "public/js/state/store.js", find: "item.id === itemId ? { ...item, done: !item.done } : item", to: "item.id === itemId ? { ...item, done: item.done } : item" },
+  { name: "Planner: las subtareas no se encuentran (fila anidada)", file: "public/js/app.js", find: "element?.closest(\"li[data-id]\")", to: "element?.closest(\"li\")" },
+  { name: "Planner: la importación no limita el tamaño del archivo", file: "public/js/app.js", find: "file.size > MAX_IMPORT_BYTES", to: "file.size > Infinity" },
+  { name: "Planner: el calendario no resume los días con muchas tareas", file: "public/js/ui/view.js", find: "const CALENDAR_DAY_LIMIT = 3;", to: "const CALENDAR_DAY_LIMIT = 300;" },
+  { name: "Planner: las vistas no se alternan (siempre la lista)", file: "public/js/ui/view.js", find: "list.hidden = state.view !== \"list\";", to: "list.hidden = false;" },
 ];
 
 const originals = new Map();

@@ -353,3 +353,101 @@ test("setLabelFilter acepta una etiqueta y cancela la edición; clearFilters la 
   store.clearFilters();
   assert.equal(store.getState().criteria.label, "all");
 });
+
+// --------------------------------------------------------------------------------------------- tablero y calendario
+
+import { BOARD_COLUMNS, groupByStatus, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDueDate } from "../../public/js/domain/tasks.js";
+
+test("groupByStatus reparte en las tres columnas y conserva el orden", () => {
+  const tasks = [full({ id: "a", status: "done" }), full({ id: "b" }), full({ id: "c", status: "in_progress" }), full({ id: "d" })];
+  const groups = groupByStatus(tasks);
+  assert.deepEqual(groups.todo.map((t) => t.id), ["b", "d"]);
+  assert.deepEqual(groups.in_progress.map((t) => t.id), ["c"]);
+  assert.deepEqual(groups.done.map((t) => t.id), ["a"]);
+  assert.deepEqual(BOARD_COLUMNS.map((c) => c.status), ["todo", "in_progress", "done"]);
+  assert.deepEqual(groupByStatus([]), { todo: [], in_progress: [], done: [] });
+});
+
+test("shiftMonth cruza años en ambos sentidos", () => {
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(shiftMonth("2026-01", -1), "2025-12");
+  assert.equal(shiftMonth("2026-03", 0), "2026-03");
+  assert.equal(shiftMonth("2026-03", 25), "2028-04");
+  assert.equal(shiftMonth("2026-03", -15), "2024-12");
+});
+
+test("monthTitle y monthOf", () => {
+  assert.equal(monthTitle("2026-12"), "diciembre de 2026");
+  assert.equal(monthTitle("2027-01"), "enero de 2027");
+  assert.equal(monthOf("2026-12-04"), "2026-12");
+});
+
+test("monthGrid: 6 semanas de lunes a domingo, con los días de relleno de los meses vecinos", () => {
+  const grid = monthGrid("2026-12"); // el 1 de diciembre de 2026 es martes
+  assert.equal(grid.length, 6);
+  assert.ok(grid.every((week) => week.length === 7));
+  assert.equal(grid[0][0].date, "2026-11-30");
+  assert.equal(grid[0][0].inMonth, false);
+  assert.equal(grid[0][1].date, "2026-12-01");
+  assert.equal(grid[0][1].inMonth, true);
+  assert.equal(grid[4][3].date, "2026-12-31");
+  assert.equal(grid[5][6].date, "2027-01-10");
+  const inMonth = grid.flat().filter((d) => d.inMonth);
+  assert.equal(inMonth.length, 31);
+});
+
+test("monthGrid: un mes que empieza en lunes y febrero bisiesto", () => {
+  assert.equal(monthGrid("2026-06")[0][0].date, "2026-06-01"); // 1 de junio de 2026 es lunes
+  assert.equal(monthGrid("2028-02").flat().filter((d) => d.inMonth).length, 29);
+  assert.equal(monthGrid("2027-02").flat().filter((d) => d.inMonth).length, 28);
+  assert.equal(monthGrid("2026-02")[0][0].date, "2026-01-26"); // 1 de febrero de 2026 es domingo
+});
+
+test("tasksByDueDate agrupa por fecha y omite las que no tienen", () => {
+  const map = tasksByDueDate([full({ id: "a", dueDate: "2026-12-04" }), full({ id: "b", dueDate: "2026-12-04" }), full({ id: "c", dueDate: "2026-12-05" }), full({ id: "d" })]);
+  assert.deepEqual(map.get("2026-12-04").map((t) => t.id), ["a", "b"]);
+  assert.deepEqual(map.get("2026-12-05").map((t) => t.id), ["c"]);
+  assert.equal(map.size, 2);
+});
+
+test("setView acepta lista, tablero y calendario; ignora el resto y cierra la edición al salir de la lista", async () => {
+  const store = createStore({ api: plannerApi([base()]) });
+  await store.load();
+  assert.equal(store.getState().view, "list");
+  store.startEdit("t1");
+  store.setView("board");
+  assert.equal(store.getState().view, "board");
+  assert.equal(store.getState().editingId, null);
+  store.setView("calendar");
+  store.setView("raro");
+  store.setView(undefined);
+  assert.equal(store.getState().view, "calendar");
+  store.setView("list");
+  assert.equal(store.getState().view, "list");
+});
+
+test("el calendario se mueve por meses y vuelve al actual", () => {
+  const store = createStore({ api: plannerApi() });
+  store.shiftMonth(1);
+  store.shiftMonth(1);
+  store.shiftMonth(-3);
+  assert.equal(store.getState().monthOffset, -1);
+  store.shiftMonth(0);
+  store.shiftMonth(1.5);
+  store.shiftMonth(Number.NaN);
+  assert.equal(store.getState().monthOffset, -1);
+  store.resetMonth();
+  assert.equal(store.getState().monthOffset, 0);
+});
+
+test("openForEdit cambia a la lista y abre el editor; un id inexistente no hace nada", async () => {
+  const store = createStore({ api: plannerApi([base()]) });
+  await store.load();
+  store.setView("calendar");
+  store.openForEdit("nope");
+  assert.equal(store.getState().view, "calendar");
+  assert.equal(store.getState().editingId, null);
+  store.openForEdit("t1");
+  assert.equal(store.getState().view, "list");
+  assert.equal(store.getState().editingId, "t1");
+});

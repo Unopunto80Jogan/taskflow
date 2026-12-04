@@ -269,3 +269,75 @@ export function checklistProgress(task) {
 export function collectLabels(tasks) {
   return [...new Set(tasks.flatMap((task) => task.labels))].sort((a, b) => a.localeCompare(b, "es"));
 }
+
+// --- Tablero y calendario --------------------------------------------------------------------------------------
+
+/** Columnas del tablero, en orden. */
+export const BOARD_COLUMNS = Object.freeze([
+  { status: /** @type {const} */ ("todo"), label: "Por hacer" },
+  { status: /** @type {const} */ ("in_progress"), label: "En curso" },
+  { status: /** @type {const} */ ("done"), label: "Hecha" },
+]);
+
+/**
+ * Reparte las tareas en las columnas del tablero conservando su orden.
+ * @param {readonly Task[]} tasks
+ * @returns {Record<"todo" | "in_progress" | "done", Task[]>}
+ */
+export function groupByStatus(tasks) {
+  /** @type {Record<"todo" | "in_progress" | "done", Task[]>} */
+  const groups = { todo: [], in_progress: [], done: [] };
+  for (const task of tasks) groups[task.status].push(task);
+  return groups;
+}
+
+const DAY_MS = 86_400_000;
+const MONTH_NAMES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** Mes (`AAAA-MM`) de una fecha ISO. @param {string} iso */
+export const monthOf = (iso) => iso.slice(0, 7);
+
+/** Desplaza un mes `AAAA-MM` (admite negativos y cruza años). @param {string} month @param {number} delta @returns {string} */
+export function shiftMonth(month, delta) {
+  const [year, number] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, number - 1 + delta, 1));
+  return date.toISOString().slice(0, 7);
+}
+
+/** «diciembre de 2026». @param {string} month */
+export function monthTitle(month) {
+  const [year, number] = month.split("-").map(Number);
+  return `${MONTH_NAMES[number - 1]} de ${year}`;
+}
+
+/**
+ * Cuadrícula de un mes: SIEMPRE 6 semanas de 7 días (lunes a domingo) para que no salte el alto al cambiar de mes.
+ * @param {string} month `AAAA-MM`
+ * @returns {Array<Array<{ date: string, inMonth: boolean }>>}
+ */
+export function monthGrid(month) {
+  const [year, number] = month.split("-").map(Number);
+  const first = Date.UTC(year, number - 1, 1);
+  const offset = (new Date(first).getUTCDay() + 6) % 7; // 0 = lunes
+  return Array.from({ length: 6 }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => {
+      const date = new Date(first + (week * 7 + day - offset) * DAY_MS).toISOString().slice(0, 10);
+      return { date, inMonth: monthOf(date) === month };
+    }),
+  );
+}
+
+/**
+ * Tareas agrupadas por su fecha límite. Las que no tienen fecha no aparecen.
+ * @param {readonly Task[]} tasks
+ * @returns {Map<string, Task[]>}
+ */
+export function tasksByDueDate(tasks) {
+  /** @type {Map<string, Task[]>} */
+  const byDate = new Map();
+  for (const task of tasks) {
+    if (task.dueDate === null) continue;
+    byDate.set(task.dueDate, [...(byDate.get(task.dueDate) ?? []), task]);
+  }
+  return byDate;
+}

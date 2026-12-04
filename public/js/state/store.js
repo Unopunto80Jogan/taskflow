@@ -36,6 +36,8 @@ import { ApiError } from "../api/client.js";
  * @property {ActiveCriteria} criteria Filtros activos (se aplican todos a la vez).
  * @property {string | null} editingId Id de la tarea que se está editando, o `null`.
  * @property {string | null} lastAddedId Id de la tarea recién creada (para animarla); `null` en otro caso.
+ * @property {"list" | "board" | "calendar"} view Cómo se muestran las tareas: lista, tablero (por estado) o calendario.
+ * @property {number} monthOffset Meses de diferencia entre el mes del calendario y el actual (0 = el mes actual).
  * @property {string | null} notice Aviso de éxito para el usuario (por ejemplo, «Importadas 3 tareas»), o `null`.
  */
 
@@ -56,6 +58,8 @@ export function createStore({ api }) {
     criteria: { ...DEFAULT_CRITERIA },
     editingId: null,
     lastAddedId: null,
+    view: "list",
+    monthOffset: 0,
     notice: null,
   };
   /** @type {Set<Listener>} */
@@ -293,6 +297,33 @@ export function createStore({ api }) {
           return false;
         }
       });
+    },
+
+    /**
+     * Cambia la forma de ver las tareas. Un valor inválido se ignora. Al salir de la lista se cierra la edición abierta.
+     * @param {unknown} view
+     */
+    setView(view) {
+      if (view !== "list" && view !== "board" && view !== "calendar") return;
+      setState({ view, editingId: view === "list" ? state.editingId : null, lastAddedId: null });
+    },
+
+    /** Mueve el calendario `delta` meses (negativo = hacia atrás). @param {number} delta */
+    shiftMonth(delta) {
+      if (Number.isInteger(delta) && delta !== 0) setState({ monthOffset: state.monthOffset + delta });
+    },
+
+    /** Vuelve el calendario al mes actual. */
+    resetMonth() {
+      if (state.monthOffset !== 0) setState({ monthOffset: 0 });
+    },
+
+    /**
+     * Abre una tarea en el editor de la lista (desde el tablero o el calendario). Si no existe no hace nada.
+     * @param {string} id
+     */
+    openForEdit(id) {
+      if (state.tasks.some((task) => task.id === id)) setState({ view: "list", editingId: id, lastAddedId: null });
     },
 
     /** Cierra el aviso de éxito. */
