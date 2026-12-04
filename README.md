@@ -936,7 +936,7 @@ detectado     CORS_ORIGIN admite orígenes con ruta
 Mutantes detectados: 67/67
 ```
 
-**What was verified after that run.** Each batch of mutants added later was run against the final code, with every mutant detected: the persistence and Planner server batch, the 12 for the Planner interface (board, calendar, subtasks, import) and the 13 for the dashboard and its filters. Several of them first **survived** and exposed missing tests (a one-day period in the statistics filter, the chart cursor snapping to the nearest week, and others); the tests were added and the mutants re-run. **The full 140-mutant run was not repeated end to end after the last change**: run `npm run quality:mutation` (about an hour) to reproduce it.
+**What was verified after that run.** Each batch of mutants added later was run against the final code, with every mutant detected: the persistence and Planner server batch, the 12 for the Planner interface (board, calendar, subtasks, import) and the 13 for the dashboard and its filters. Several of them first **survived** and exposed missing tests (a one-day period in the statistics filter, the chart cursor snapping to the nearest week, and others); the tests were added and the mutants re-run. **The full run, on 2026-12-04:** all 140 mutants against the code of `main` gave 138 detected, 0 survivors and 2 obsolete (they targeted code that I had changed since; the stale ones are what turned the CI red). I updated those two and they are detected. The CI then ran all 140 on the fix branch and **passed**: 32 minutes on a GitHub runner, and about 2 to 3 hours on my machine. `npm run quality:mutation` reproduces it, and a quick static check lists any obsolete mutant without running the suite.
 
 </details>
 
@@ -1060,7 +1060,7 @@ PRUEBA DE HUMO SUPERADA
 | Job (`ci.yml`) | What it does |
 |----------------|--------------|
 | **Verify** (Node 20 and 22) | `npm ci`, lint, types, all tests, Tailwind build |
-| **Quality** | Coverage and the full mutation test: all 140 mutants, roughly 20 minutes on a runner (`timeout-minutes: 60`) |
+| **Quality** | Coverage and the full mutation test: all 140 mutants, about 30 minutes on a runner (`timeout-minutes: 60`) |
 | **Audit** | `npm audit --omit=dev --audit-level=high` **blocks** the pipeline; the development audit is informative |
 | **Container** | Builds the image and runs the smoke test above |
 | **CI complete** | One required check that is red if any other job failed or was cancelled |

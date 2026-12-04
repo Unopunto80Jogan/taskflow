@@ -936,7 +936,7 @@ detectado     CORS_ORIGIN admite orígenes con ruta
 Mutantes detectados: 67/67
 ```
 
-**Qué se comprobó después de esa ejecución.** Cada lote de mutantes añadido más tarde se ejecutó contra el código final y todos se detectaron: el del servidor (persistencia y Planner), los 12 de la interfaz Planner (tablero, calendario, subtareas, importación) y los 13 del panel y sus filtros. Varios **sobrevivieron** al principio y destaparon tests que faltaban (un periodo de un solo día en el filtro de estadísticas, que el cursor del gráfico se quede con la semana más cercana, y otros); se añadieron los tests y se repitieron los mutantes. **La ejecución completa de los 140 no se repitió de principio a fin tras el último cambio**: ejecuta `npm run quality:mutation` (alrededor de una hora) para reproducirla.
+**Qué se comprobó después de esa ejecución.** Cada lote de mutantes añadido más tarde se ejecutó contra el código final y todos se detectaron: el del servidor (persistencia y Planner), los 12 de la interfaz Planner (tablero, calendario, subtareas, importación) y los 13 del panel y sus filtros. Varios **sobrevivieron** al principio y destaparon tests que faltaban (un periodo de un solo día en el filtro de estadísticas, que el cursor del gráfico se quede con la semana más cercana, y otros); se añadieron los tests y se repitieron los mutantes. **La ejecución completa, el 2026-12-04:** los 140 mutantes contra el código de `main` dieron 138 detectados, 0 supervivientes y 2 obsoletos (apuntaban a código que yo había cambiado después; los obsoletos son lo que puso el CI en rojo). Actualicé esos dos y se detectan. El CI ejecutó después los 140 en la rama de la corrección y **pasó**: 32 minutos en un runner de GitHub y unas 2 a 3 horas en mi equipo. `npm run quality:mutation` lo reproduce, y una comprobación estática rápida lista cualquier mutante obsoleto sin ejecutar la suite.
 
 </details>
 
@@ -1060,7 +1060,7 @@ PRUEBA DE HUMO SUPERADA
 | Trabajo (`ci.yml`) | Qué hace |
 |--------------------|----------|
 | **Verificar** (Node 20 y 22) | `npm ci`, lint, tipos, todos los tests, build de Tailwind |
-| **Calidad** | Cobertura y la prueba de mutación completa: los 140 mutantes, unos 20 minutos en un runner (`timeout-minutes: 60`) |
+| **Calidad** | Cobertura y la prueba de mutación completa: los 140 mutantes, unos 30 minutos en un runner (`timeout-minutes: 60`) |
 | **Auditoría** | `npm audit --omit=dev --audit-level=high` **bloquea** el pipeline; la auditoría de desarrollo es informativa |
 | **Contenedor** | Construye la imagen y ejecuta la prueba de humo anterior |
 | **CI completo** | Una comprobación obligatoria que se pone en rojo si otro trabajo falló o se canceló |
