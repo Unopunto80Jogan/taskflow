@@ -42,7 +42,7 @@ RUN npm run build
 # `npm install` posible dentro del contenedor y la superficie de ataque es mínima.
 FROM node:${NODE_VERSION}-alpine AS node-binary
 
-FROM alpine:3.22 AS runtime
+FROM alpine:3.24 AS runtime
 
 LABEL org.opencontainers.image.title="TaskFlow" \
       org.opencontainers.image.description="Gestor de tareas: API REST (Node.js + Express) y frontend" \
