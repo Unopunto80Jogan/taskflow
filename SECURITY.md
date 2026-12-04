@@ -27,6 +27,9 @@ Include steps to reproduce, the affected version and the impact you observed. Yo
 | Rate limiting per client (429 with `Retry-After`), request body limited to 10 KB, `Content-Type` enforced | `server/src/middlewares/` |
 | Request bodies are **never logged** (they could contain personal data); client request ids are sanitised before reaching the logs | `server/src/middlewares/request-logger.js`, `request-id.js` |
 | Static files are served only from `public/`; dotfiles, `server/`, `package.json` and path traversal are blocked | tested in `test/server/api.test.js` |
+| **Import is untrusted input**: every row goes through the same per-field rules as the API, is all-or-nothing, capped at 500 tasks and 1 MB; ids, `completed` and timers in a file are ignored; CSV cells starting with `=`, `+`, `-` or `@` are neutralised on export (formula injection) | `server/src/services/transfer.js`, `test/server/transfer.test.js` |
+| **SQL injection**: every user value reaches PostgreSQL as a bound parameter (`$1`, `$2`…), never concatenated; `CHECK` constraints as a second defence; the connection string is never echoed in errors or logs | `server/src/repositories/postgres.repository.js`, `test/server/repository.test.js` (real SQL on PGlite), `storage.test.js` |
+| **The statistics dashboard** writes every value from the report with `textContent` and checks the shape of the report before drawing it | `public/js/dashboard/`, `test/integration/dashboard.test.js` |
 | Configuration only from environment variables; the server **refuses to start** on invalid configuration; `.env` is git-ignored and docker-ignored | `server/src/config/env.js`, `.gitignore`, `.dockerignore` |
 | Container runs **as non-root**, read-only filesystem, no Linux capabilities, `no-new-privileges`, memory and process limits | `Dockerfile`, `docker-compose.yml`, `scripts/container-smoke-test.sh` |
 | Repository scanned for personal paths and API keys on every test run | `test/docs/no-leaks.test.js` |
@@ -34,7 +37,7 @@ Include steps to reproduce, the affected version and the impact you observed. Yo
 
 ### Dependency audit
 
-- **Runtime dependencies: 3** (`express`, `cors`, `dotenv`). `npm audit --omit=dev` reports **0 vulnerabilities**, and the CI blocks any high or critical finding in them.
+- **Runtime dependencies: 4** (`express`, `cors`, `dotenv`, `@neondatabase/serverless`). `npm audit --omit=dev` reports **0 vulnerabilities**, and the CI blocks any high or critical finding in them.
 - Development tooling: `npm audit` reports moderate findings from `minimatch` ReDoS (through `@modelcontextprotocol/server-filesystem` and `nodemon`; both are development-only tools). The fixed releases require a newer Node than the project's minimum (Node 20), so it is a **documented, accepted risk**: exploiting it needs attacker-controlled glob patterns on a developer machine. Revisit when the minimum Node version moves.
 
 ### Known limits
@@ -61,11 +64,13 @@ Ver la tabla de la sección en inglés: **no confiar nunca en el cliente** (vali
 
 ### Auditoría de dependencias
 
-- **Dependencias de ejecución: 3** (`express`, `cors`, `dotenv`). `npm audit --omit=dev` da **0 vulnerabilidades** y el CI bloquea cualquier hallazgo alto o crítico en ellas.
+- **Dependencias de ejecución: 4** (`express`, `cors`, `dotenv`, `@neondatabase/serverless`). `npm audit --omit=dev` da **0 vulnerabilidades** y el CI bloquea cualquier hallazgo alto o crítico en ellas.
 - Herramientas de desarrollo: `npm audit` da hallazgos de gravedad moderada por `minimatch` (a través del servidor MCP de desarrollo y de `nodemon`, solo para desarrollo). Las versiones corregidas exigen un Node más reciente que el mínimo del proyecto (Node 20), así que es un **riesgo documentado y aceptado**. Se revisará al subir la versión mínima de Node.
 
 ### Límites conocidos
 
 - **Todavía no hay autenticación ni autorización**: cualquiera que alcance la API puede leer y modificar todas las tareas. No la expongas a internet tal cual.
-- Los datos viven **en la memoria del servidor** y se pierden al reiniciar; el limitador de peticiones también es por proceso.
+- Sin `DATABASE_URL` los datos viven **en la memoria del servidor** y se pierden al reiniciar; con ella persisten en PostgreSQL. El limitador de peticiones es por proceso.
+- **Una única lista compartida:** sin usuarios, todo el que alcance la API ve y cambia las mismas tareas.
+- La **cadena de conexión de la base de datos es una contraseña**: va solo en variables de entorno (nunca en el repositorio, `.env` está ignorado) y la aplicación no la repite en errores ni logs.
 - El servidor habla HTTP sin cifrar; se espera que TLS y HSTS los gestione la plataforma (proxy inverso, balanceador, alojamiento).

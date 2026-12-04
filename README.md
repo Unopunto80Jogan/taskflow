@@ -2,13 +2,13 @@
 
 # TaskFlow
 
-**A task manager with a REST API (Node.js + Express 5) and a framework-free frontend — layered architecture, 428 tests, strict CSP, a hardened container and a full CI/CD pipeline.**
+**A task manager with a REST API (Node.js + Express 5) and a framework-free frontend — layered architecture, PostgreSQL, 642 tests, strict CSP, a hardened container and a full CI/CD pipeline.**
 
 [![CI](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/ci.yml)
 [![Canary](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/canary.yml/badge.svg)](https://github.com/Unopunto80Jogan/taskflow/actions/workflows/canary.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020.11-339933.svg)](.nvmrc)
-[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-3-brightgreen.svg)](server/package.json)
+[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-4-brightgreen.svg)](server/package.json)
 
 **English** · [Español](README.es.md)
 
@@ -45,14 +45,19 @@
 
 | Area | What it does |
 |------|--------------|
-| **Tasks** | Create, complete, delete and **edit inline** (title and priority) |
+| **Tasks** | Create, complete, delete and **edit inline** |
+| **Planner-style fields** | Description, status (to do / in progress / done), start and due dates, labels, assignee, checklist (tick items from the list) and **repeat** (daily, weekly, monthly: completing a repeating task creates the next one) |
+| **Views** | **List**, **board** (a column per status; move cards with buttons or drag and drop) and **calendar** (month grid by due date). All three share the same filters |
+| **Time tracking** | A timer per task, started and stopped from the card; the elapsed time ticks live and completing a task stops it |
+| **Import / export** | Download everything as JSON or Excel-friendly CSV, and import either one (merge or replace) with strict row-by-row validation: all or nothing, 500 tasks, 1 MB |
 | **REST API** | Resource-oriented endpoints with the right HTTP semantics (201, 204, 400, 404, 405, 413, 415, 429), a uniform error format and an OpenAPI contract |
 | **Network states** | The UI shows **loading, success and error** states, offers "Retry" for temporary failures and never loses what you typed |
 | **Priorities** | Low, Medium and High, colour-coded |
 | **Filters** | By status (all / pending / completed) **and** by priority; they combine |
 | **Search** | Case- and accent-insensitive (`arbol` finds `Árbol`); every word must match, in any order |
-| **Statistics** | Total, pending, completed and progress %, live |
-| **Persistence** | On the **server** (in memory, see limitations). The browser stores nothing: no LocalStorage |
+| **Statistics** | Total, pending, completed and progress %, live, in the side panel |
+| **Dashboard** | An independent page (`/dashboard.html`): on-time rate, overdue, time to complete, tracked time, weekly trend, by priority / label / assignee and the latest completed tasks, with filters (period, priority, label, assignee). Charts are hand-built SVG, with no chart library, and each one has a table view and keyboard-accessible tooltips |
+| **Persistence** | On the **server**: **PostgreSQL** (Neon) when `DATABASE_URL` is set, with versioned migrations; otherwise in memory. `GET /health` reports which one (`storage`). The browser stores nothing: no LocalStorage |
 | **Validation** | Twice: in the form for fast feedback and **strictly on the server** (the client is never trusted) |
 | **Operable** | Health probes, structured JSON logs with request ids, graceful shutdown, rate limiting |
 | **Accessible** | Full keyboard use, visible focus, skip link, ARIA labels, live regions, `prefers-reduced-motion` |
@@ -62,7 +67,8 @@
 
 | Layer | Technology |
 |-------|------------|
-| Server | Node.js ≥ 20.11, **Express 5**, ES modules. Runtime dependencies: `express`, `cors`, `dotenv` |
+| Server | Node.js ≥ 20.11, **Express 5**, ES modules. Runtime dependencies: `express`, `cors`, `dotenv`, `@neondatabase/serverless` |
+| Database | PostgreSQL through `@neondatabase/serverless` (HTTP driver, suited to serverless) behind a repository interface; tests run the real SQL on **PGlite** (PostgreSQL compiled to WebAssembly) |
 | Client | HTML5, Tailwind CSS 3.4 (CLI), vanilla JavaScript ES2022 modules with `fetch`, no framework |
 | Types | JSDoc checked by TypeScript (`strict`, `checkJs`) over client **and** server |
 | Tests | Node's built-in test runner, jsdom, real HTTP against a real server |
@@ -110,7 +116,7 @@ With Docker, instead of the last three steps: `docker compose up --build` (then 
 | `npm run dev` | Rebuilds the CSS on every change |
 | `npm run lint` | ESLint over client, server and tests |
 | `npm run typecheck` | TypeScript over the JSDoc types (`strict`) |
-| `npm test` | All tests (428) |
+| `npm test` | All tests (642) |
 | `npm run test:unit` · `npm run test:integration` · `npm run test:server` | One layer only |
 | `npm run test:coverage` | Coverage of client and server |
 | `npm run quality:mutation` | Mutation testing: breaks the code 67 ways and requires the tests to fail |
@@ -148,7 +154,9 @@ With Docker, instead of the last three steps: `docker compose up --build` (then 
 | Routes | `routes/task.routes.js` | Maps a verb + URL to a controller; knows nothing else | HTTP integration |
 | Controllers | `controllers/task.controller.js` | Extracts input, **validates at the boundary**, calls the service, shapes the response | HTTP integration |
 | Validators | `validators/task.validator.js` | Pure, strict validation (unknown fields rejected) | Unit |
-| Services | `services/task.service.js` | Business logic; **never imports Express** | Unit (no network) |
+| Services | `services/task.service.js`, `services/transfer.js` | Business logic (timer, repeat, import/export); **never imports Express** | Unit (no network) |
+| Domain | `domain/dates.js`, `domain/stats.js` | Pure functions: calendar dates and the statistics report | Unit |
+| Repositories | `repositories/*.js`, `db/*.js` | The task store behind one async contract: in memory or PostgreSQL (versioned, idempotent migrations) | Unit, and the **same contract tests on both** (PGlite runs the real SQL) |
 | Middlewares | `middlewares/*` | Request id, logging, security headers, rate limit, guards, errors | Unit and HTTP |
 | Config | `config/env.js` | 12-Factor: validates the environment, refuses to start if invalid | Unit |
 
@@ -173,9 +181,56 @@ Prefix `/api/v1`. Bodies are JSON. Full contract: [`docs/api/openapi.json`](docs
 | `PATCH /tasks/:id` | Change **only what is sent** | 200 | 400, 404, 413, 415 |
 | `DELETE /tasks/:id` | Delete | **204** no body | 404 |
 | `DELETE /tasks?completed=true` | Delete all completed | 204 | 400 without the parameter |
+| `POST /tasks/:id/timer/start` · `.../stop` | Start / stop the timer (409 if it is already running, not running, or the task is done) | 200 | 404, 409 |
+| `GET /tasks/export?format=json` or `csv` | Download every task as a file | 200 | 400 |
+| `POST /tasks/import` | Import JSON or CSV (`mode`: `merge` or `replace`), all or nothing | **201** | 400, 413, 415 |
+| `GET /stats` | Statistics report; filters `priority`, `label`, `assignee`, `from`, `to` | 200 | 400 |
 | `GET /health` · `GET /ready` | Liveness · readiness (503 while shutting down) | 200 | — |
 
-Real output (`bash scripts/api-demo.sh`, captured on 2026-12-03; ids and times masked). Note how the failures are as informative as the successes:
+Planner endpoints (v3.1). Real output, captured on 2026-12-04 against a local server (ids and times masked):
+
+```text
+$ curl -s http://localhost:3000/api/v1/health
+{"status":"ok","version":"3.1.0","uptimeSeconds":<s>,"storage":"memory"}
+
+# POST /tasks with planner fields
+$ curl -s -X POST .../tasks -H 'Content-Type: application/json' -d '{"title":"Preparar la entrega","priority":"high","dueDate":"2026-12-31","labels":["trabajo"],"assignee":"Ana","checklist":[{"text":"Borrador","done":true},{"text":"Revisión","done":false}]}'
+{"id":"<id>","title":"Preparar la entrega","description":"","completed":false,"status":"todo","priority":"high","createdAt":<ms>,"startDate":null,"dueDate":"2026-12-31","completedAt":null,"labels":["trabajo"],"checklist":[{"id":"<id>","text":"Borrador","done":true},{"id":"<id>","text":"Revisión","done":false}],"assignee":"Ana","timeSpentMs":0,"timerStartedAt":null,"recurrence":null}
+
+# Timer: starting twice is a conflict
+$ curl -s -i -X POST .../tasks/<id>/timer/start        # 200, status becomes "in_progress"
+$ curl -s -i -X POST .../tasks/<id>/timer/start        # again
+HTTP/1.1 409 Conflict
+{"error":{"code":"CONFLICT","message":"La operación no es posible en el estado actual de la tarea."}}
+
+# Export (the CSV opens in Excel: UTF-8 with BOM)
+$ curl -s -i ".../tasks/export?format=csv"
+HTTP/1.1 200 OK
+Content-Disposition: attachment; filename="taskflow-2026-12-04.csv"
+Content-Type: text/csv; charset=utf-8
+
+title,description,status,priority,startDate,dueDate,labels,assignee,recurrence,checklist,createdAt,completedAt,timeSpentMs
+Preparar la entrega,,in_progress,high,,2026-12-31,trabajo,Ana,,[x] Borrador | [ ] Revisión,2026-12-04T<time>Z,,<ms>
+
+# Import: valid CSV, then a request with one invalid row (nothing is imported)
+$ curl -s -i -X POST .../tasks/import -H 'Content-Type: application/json' -d '{"format":"csv","mode":"merge","data":"title,priority,dueDate\r\nPagar la luz,low,2026-12-20\r\n"}'
+HTTP/1.1 201 Created
+{"imported":1,"mode":"merge"}
+$ curl -s -i -X POST .../tasks/import -H 'Content-Type: application/json' -d '{"tasks":[{"title":"Buena"},{"title":""}]}'
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Los datos enviados no son válidos.","details":[{"field":"tasks[1].title","message":"El título no puede estar vacío."}]}}
+
+# Statistics with a filter, and an invalid filter
+$ curl -s ".../stats?label=trabajo"
+{"totals":{"total":1,"todo":0,"inProgress":1,"done":0,...},"deadlines":{"evaluated":0,"onTime":0,"late":0,"onTimeRate":null,...},"timeTracking":{"totalMs":<ms>,"tasksTracked":1,...},"filters":{"label":"trabajo"},"facets":{"labels":["trabajo"],"assignees":["Ana"]},...}
+$ curl -s -i ".../stats?priority=urgente"
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Los datos enviados no son válidos.","details":[{"field":"priority","message":"La prioridad debe ser una de: low, medium, high."}]}}
+```
+
+Import accepts the TaskFlow export format, a plain list in `tasks`, or CSV (comma or semicolon, as Excel in Spanish writes it). The `id`, `completed` and running timer of a file are ignored (new ids are assigned), cells starting with `=`, `+`, `-` or `@` are neutralised on export and restored on import, and **any** invalid row rejects the whole file with the row and field (`tasks[3].dueDate`). Statistics filters combine; the period filters by creation date.
+
+Real output of the original endpoints (`bash scripts/api-demo.sh`, captured on 2026-12-03; ids and times masked). Note how the failures are as informative as the successes:
 
 ```text
 # Salud
@@ -320,9 +375,9 @@ $ npm run typecheck
 > tsc -p tsconfig.json                       (no output: 0 errors)
 
 $ npm test
-# tests 428
+# tests 642
 # suites 0
-# pass 427
+# pass 641
 # fail 0
 # cancelled 0
 # skipped 1
@@ -330,7 +385,7 @@ $ npm test
 
 $ npm run build
 Rebuilding...
-Done in 806ms.                               (public/css/output.css: 14,917 bytes)
+Done in 944ms.                               (public/css/output.css: 26,596 bytes)
 ```
 
 The one skipped test is the `SIGTERM` shutdown test: Windows does not deliver that signal to Node's handlers, so it is skipped here and runs on Linux in the CI. The same behaviour is also checked inside the real container (see 9.1).
@@ -339,9 +394,9 @@ The one skipped test is the `SIGTERM` shutdown test: Windows does not deliver th
 
 | Folder | Tests | What it proves |
 |--------|------:|----------------|
-| `test/unit` | 86 | Client domain, **network layer** (every failure: offline, timeout, 4xx, 5xx, bad JSON) and state (serial writes, states, resync) |
-| `test/integration` | 67 | The **real `index.html`** in jsdom talking to a **real Express server over HTTP**: add, validate, complete, delete, filter, search, edit, keyboard focus, XSS, loading/error/retry, offline, two tabs |
-| `test/server` | 158 | Config, validators, services, middlewares, **HTTP integration of every endpoint and error**, process lifecycle (port in use, refusing to start, graceful shutdown) and the **contract** with OpenAPI and Postman |
+| `test/unit` | 132 | Client domain, **network layer** (every failure: offline, timeout, 4xx, 5xx, bad JSON) and state (serial writes, states, resync) |
+| `test/integration` | 111 | The **real `index.html`** in jsdom talking to a **real Express server over HTTP**: add, validate, complete, delete, filter, search, edit, keyboard focus, XSS, loading/error/retry, offline, two tabs |
+| `test/server` | 282 | Config, validators, services, middlewares, **HTTP integration of every endpoint and error**, process lifecycle (port in use, refusing to start, graceful shutdown) and the **contract** with OpenAPI and Postman |
 | `test/ai` | 26 | The AI-assistant benchmark, its API client and the prompt-variant builder |
 | `test/docs` | 66 | Every documentation link resolves; the repo contains no secrets or personal paths |
 | `test/mcp` | 11 | The MCP server speaks the protocol and **cannot read or write outside the project** |
@@ -381,10 +436,10 @@ $ npm run test:coverage
 
 ### 8.4 Mutation testing — do the tests actually catch bugs?
 
-100 % coverage proves lines ran, not that tests would notice a bug. `tools/quality/mutation-smoke.mjs` introduces 67 deliberate faults one at a time (client, network layer **and server**: a missing 404, a 200 instead of 201, a 500 that leaks its message, CORS open to `*`...), always restores the code, and requires the suite to fail every time. One mutant was found to be *equivalent* (it cannot change behaviour) and is documented in the tool instead of being "killed" with an artificial test.
+100 % coverage proves lines ran, not that tests would notice a bug. `tools/quality/mutation-smoke.mjs` defines **140 mutants** (it started with 67 and grew with every feature: persistence, import/export, statistics, the Planner interface and the dashboard). It introduces deliberate faults one at a time (client, network layer **and server**: a missing 404, a 200 instead of 201, a 500 that leaks its message, CORS open to `*`...), always restores the code, and requires the suite to fail every time. One mutant was found to be *equivalent* (it cannot change behaviour) and is documented in the tool instead of being "killed" with an artificial test.
 
 <details>
-<summary><code>npm run quality:mutation</code> — 67/67 detected (click to expand)</summary>
+<summary><code>npm run quality:mutation</code> — output of the original run of 67 mutants, 67/67 detected (click to expand)</summary>
 
 ```text
 detectado     getStats divide entre cero
@@ -457,6 +512,8 @@ detectado     CORS_ORIGIN admite orígenes con ruta
 
 Mutantes detectados: 67/67
 ```
+
+**What was verified after that run.** Each batch of mutants added later was run against the final code, with every mutant detected: the persistence and Planner server batch, the 12 for the Planner interface (board, calendar, subtasks, import) and the 13 for the dashboard and its filters. Several of them first **survived** and exposed missing tests (a one-day period in the statistics filter, the chart cursor snapping to the nearest week, and others); the tests were added and the mutants re-run. **The full 140-mutant run was not repeated end to end after the last change**: run `npm run quality:mutation` (about an hour) to reproduce it.
 
 </details>
 
@@ -606,7 +663,7 @@ Everything an operator needs is in [`docs/operations.md`](docs/operations.md): c
 | Option | Status | Notes |
 |--------|--------|-------|
 | **Container** (`docker compose up --build`, or the image published to GHCR by the release workflow) | **Primary artifact**, verified here | API and frontend in one process and one origin. Needs a container host |
-| **Vercel** | The frontend is static; the API can run as a function through `api/index.js` | **Demo only**: serverless instances have their own memory and are recycled, so tasks can vanish (ADR 0003 and 0008) |
+| **Vercel + Neon** | The frontend is static and the API runs as a function through `api/index.js`, storing tasks in **Neon PostgreSQL** | **Works with persistence** when a connection string is available (the Neon integration creates `TASKFLOW_DATABASE_URL`; `DATABASE_URL` also works). Without one it falls back to memory, which **does** lose data in serverless: check `GET /api/v1/health` → `"storage":"postgres"` (ADR 0009 and 0008) |
 
 Why the choice matters: the server is a long-running process with in-memory state. A static host cannot run it, so a frontend deployed there alone would show the "could not connect" error state. See [ADR 0008](docs/adr/0008-contenedor-y-despliegue.md).
 
@@ -619,6 +676,7 @@ One `feature/*` branch per step, merged into `main` with `--no-ff`, each stage t
 | `v0.1-setup` … `v1.0.0` | Phase 1: HTML, CSS (plain, then Tailwind), JavaScript, accessibility, deployment |
 | `v2.0-ai-01` … `v2.0.0` | Phase 2: AI-assisted development, refactor to layers, quality gates, MCP, security headers |
 | `v3.0.0` | Phase 3: REST API, network layer in the client, container, CI/CD, contract and operations docs |
+| `v3.1.0` | Phase 3, extended: Planner-style tasks, timer, list / board / calendar, import and export, statistics dashboard, PostgreSQL |
 
 ```bash
 git checkout v1.0.0              # inspect the project as it was after phase 1
@@ -647,14 +705,19 @@ Phase 2 of the course integrates AI tools into the workflow. Everything is docum
 
 **Limitations**
 
-- **Data lives in the server's memory** and is lost on restart; it is not shared between instances, so run **one instance** (ADR 0003).
+- **Without `DATABASE_URL`, data lives in the server's memory** and is lost on restart; with it, tasks persist in PostgreSQL (ADR 0009).
+- **One shared task list:** there are no users, so everyone who reaches the API sees and changes the same tasks.
 - **No authentication or authorisation yet:** anyone who can reach the API can change every task. Do not expose it to the internet as it is.
 - The server speaks HTTP; TLS is expected to be terminated by a proxy or the platform.
 - The Postman collection is verified by the contract test's runner; it has not been run with Postman's own Runner or Newman in this environment.
 - Verified in Chrome and in jsdom; responsive layout is not covered by automated visual tests.
 - Filters and search are not persisted (by design).
+- **Time zones:** the statistics compare dates in UTC (a task completed just after midnight local time can count for the next UTC day), while the interface uses the user's local calendar.
+- The live timer uses the **server's** start instant; a wrong clock on the user's device skews only the number shown while it runs.
+- The calendar shows each task on its due date only (no start-to-due ranges), and dragging cards needs a pointer (the buttons give the same function by keyboard).
+- The dashboard was checked in desktop Chrome with sample data; its mobile layout is built with responsive classes but has not been verified visually.
 
-**Roadmap:** a real database with migrations · authentication · metrics and error tracking (Sentry) · a shared rate limiter · end-to-end tests in a real browser (Playwright) · due dates · dark mode · i18n.
+**Roadmap:** authentication and per-user data · metrics and error tracking (Sentry) · a shared rate limiter · end-to-end tests in a real browser (Playwright) · dark mode · i18n.
 
 ## 16. Contributing, security and license
 

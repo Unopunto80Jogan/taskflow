@@ -30,11 +30,12 @@ Todo se configura por entorno (12-Factor). Plantilla: [`server/.env.example`](..
 | `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Tiempo máximo para terminar las peticiones en curso al apagar |
 | `ENV_FILE` | No | `server/.env` | Ruta de otro archivo `.env` |
 | `PUBLIC_DIR` | No | `public/` | Carpeta del frontend |
+| `DATABASE_URL` | No | vacío | Cadena de conexión de PostgreSQL (`postgres://` o `postgresql://`). **Es una contraseña: nunca va en el repositorio ni en los logs.** Con ella las tareas se guardan en la base de datos; sin ella, en memoria. `GET /health` informa de cuál se usa (`storage`) |
 
 ## 3. Comprobar que está sano
 
 ```bash
-curl -s http://localhost:3000/api/v1/health   # {"status":"ok","version":"3.0.0","uptimeSeconds":42}
+curl -s http://localhost:3000/api/v1/health   # {"status":"ok","version":"3.1.0","uptimeSeconds":42,"storage":"postgres"}
 curl -s http://localhost:3000/api/v1/ready    # {"status":"ready"}   (503 si se está apagando)
 docker ps                                     # STATUS debe poner (healthy)
 ```
@@ -126,3 +127,22 @@ Lista honesta de las carencias conocidas, por orden de importancia:
 4. **Límite de peticiones compartido** entre réplicas (Redis).
 5. **TLS**: el servidor habla HTTP; en producción lo termina un proxy o el balanceador.
 6. **Protección de la rama `main`** en GitHub (revisión obligatoria y los trabajos de CI como requisito), que es configuración de la plataforma y no del repositorio.
+
+## Base de datos (PostgreSQL en Neon)
+
+**Cuándo se usa.** Si hay `DATABASE_URL` (o, en Vercel, una de `TASKFLOW_DATABASE_URL`, `TASKFLOW_POSTGRES_URL` o `POSTGRES_URL`, que son los nombres que crea la integración de Neon). Sin ninguna, el servidor usa memoria y **avisa** en `GET /health` con `"storage":"memory"`.
+
+**Cómo comprobarlo** (sin entrar en la base de datos):
+
+```bash
+curl -s https://<tu-despliegue>/api/v1/health
+# {"status":"ok","version":"3.1.0","uptimeSeconds":8,"storage":"postgres"}
+```
+
+**Migraciones.** La primera petición que necesita la base de datos crea las tablas (`schema_migrations` y `tasks`). Son idempotentes (`IF NOT EXISTS`) y se serializan con un bloqueo asesor de Postgres (`pg_advisory_xact_lock`), así que varias instancias que arranquen a la vez no se pisan. Para ver qué versión hay aplicada, en el editor SQL de Neon: `SELECT version, name FROM schema_migrations;`.
+
+**Si `/health` dice `memory` y debería decir `postgres`:** la variable no llega al despliegue. Comprueba en Vercel (*Settings → Environment Variables*) que existe para el entorno (Production y/o Preview) y que el nombre es uno de los admitidos; después **vuelve a desplegar** (las variables solo se leen al construir/arrancar).
+
+**Si el servidor no arranca por la cadena de conexión:** el mensaje dice qué falla (por ejemplo, que debe empezar por `postgres://`) **sin mostrar el valor**.
+
+**Copia de seguridad:** `GET /api/v1/tasks/export?format=json` descarga todas las tareas; `POST /api/v1/tasks/import` las restaura (modo `replace`).

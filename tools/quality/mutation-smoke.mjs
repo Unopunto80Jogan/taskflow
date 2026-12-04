@@ -25,7 +25,7 @@ const MUTANTS = [
   { name: "filtro pending devuelve las completadas", file: "public/js/domain/tasks.js", find: 'if (status === "pending" && task.completed) return false;', to: 'if (status === "pending" && !task.completed) return false;' },
   { name: "el filtro de prioridad se ignora", file: "public/js/domain/tasks.js", find: 'if (priority !== "all" && task.priority !== priority) return false;', to: "" },
   { name: "la búsqueda no quita las tildes", file: "public/js/domain/tasks.js", find: '.replace(/[\\u0300-\\u036f]/g, "")', to: "" },
-  { name: "la búsqueda exige solo UNA palabra en vez de todas", file: "public/js/domain/tasks.js", find: "terms.every((term) => title.includes(term))", to: "terms.some((term) => title.includes(term))" },
+  { name: "la búsqueda exige solo UNA palabra en vez de todas", file: "public/js/domain/tasks.js", find: "terms.every((term) => haystack.includes(term))", to: "terms.some((term) => haystack.includes(term))" },
   { name: "sanitizeTasks admite ids repetidos", file: "public/js/domain/tasks.js", find: "if (!isTask(item) || seen.has(item.id)) continue;", to: "if (!isTask(item)) continue;" },
   { name: "límite de título exclusivo (>= en vez de >)", file: "public/js/domain/validation.js", find: "value.length > MAX_TITLE_LENGTH", to: "value.length >= MAX_TITLE_LENGTH" },
   { name: "normalizeTitle no colapsa espacios", file: "public/js/domain/validation.js", find: '.replace(/\\s+/g, " ")', to: "" },

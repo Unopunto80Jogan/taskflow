@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TaskFlow API",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "description": "API REST de TaskFlow (gestor de tareas). Recursos sustantivos, verbos HTTP con su semántica (GET seguro e idempotente, POST crea con 201, PUT reemplaza, PATCH modifica, DELETE responde 204) y errores uniformes.\n\nLos datos se guardan en PostgreSQL (Neon) cuando hay `DATABASE_URL`; sin ella viven en memoria y se pierden al reiniciar (ver `GET /health`, campo `storage`).",
     "license": {
       "name": "MIT",

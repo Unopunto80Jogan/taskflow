@@ -3,6 +3,31 @@
 All notable changes to this project are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 Todos los cambios relevantes se documentan aquí.
 
+## [3.1.0] - 2026-12-04
+
+### Added · Añadido
+- **Planner-style tasks**: description, status (to do / in progress / done), start and due dates, labels, assignee, checklist and repeat (daily, weekly, monthly; completing a repeating task creates the next occurrence) · **Tareas tipo Planner**: descripción, estado, fechas de inicio y límite, etiquetas, responsable, subtareas y repetición.
+- **Time tracking**: `POST /tasks/:id/timer/start` and `/stop` (409 on invalid transitions) and a live timer on every card; completing a task stops it · **Cronómetro** por tarea, con tiempo en vivo.
+- **Three views** over the same tasks and filters: list, **board** (columns by status, buttons or drag and drop) and **calendar** (month grid by due date) · **Tres vistas**: lista, tablero y calendario.
+- **Import and export**: `GET /tasks/export?format=json|csv` and `POST /tasks/import` (merge or replace; strict row-by-row validation, all or nothing, 500 tasks, 1 MB; CSV formula injection neutralised) · **Importar y exportar** en JSON y CSV.
+- **Statistics dashboard** (`public/dashboard.html`): on-time rate, overdue, cycle time, tracked time, weekly trend, by priority / label / assignee, last completed; filters by period, priority, label and assignee; hand-built SVG charts with a table view and keyboard-accessible tooltips · **Panel de estadísticas** independiente.
+- `GET /stats` with filters (`priority`, `label`, `assignee`, `from`, `to`) and the available options (`facets`) · Estadísticas con filtros en el servidor.
+- **PostgreSQL persistence** (Neon) behind a repository interface, with versioned idempotent migrations; the in-memory repository remains for development and tests. `/health` reports the storage in use (`storage`) · **Persistencia en PostgreSQL** con migraciones versionadas.
+- Vercel adapter reads the connection string from `DATABASE_URL` or the names the Neon integration creates (`TASKFLOW_DATABASE_URL`, `TASKFLOW_POSTGRES_URL`, `POSTGRES_URL`) · El adaptador de Vercel acepta los nombres de la integración de Neon.
+- 214 new tests (428 → 642), including PGlite (real PostgreSQL in WebAssembly) for the SQL, end-to-end UI tests and **mutation testing of the new code** · 214 tests nuevos y mutantes del código nuevo.
+
+### Changed · Cambiado
+- The task service is asynchronous and receives its repository by injection · El servicio de tareas es asíncrono y recibe su repositorio inyectado.
+- OpenAPI and the Postman collection document timer, import/export and statistics; the date pattern in the OpenAPI schema was malformed and is fixed · OpenAPI y Postman al día; corregido el patrón de fecha del esquema.
+
+### Fixed · Corregido
+- Checklist items ticked from the task list were not saved (the task row was looked up through a nested `li`) · Las subtareas marcadas desde la lista no se guardaban.
+
+### Known limits · Límites conocidos
+- Still no authentication: there is one shared task list · Sigue sin haber autenticación: una única lista compartida.
+- Without `DATABASE_URL` data lives in memory (ADR 0003 still applies to that mode) · Sin `DATABASE_URL` los datos viven en memoria.
+- Statistics compare dates in UTC; the interface uses the local calendar · Las estadísticas comparan fechas en UTC.
+
 ## [3.0.0] - 2026-12-03
 
 ### Added · Añadido
@@ -57,6 +82,7 @@ Todos los cambios relevantes se documentan aquí.
 ### Added · Añadido
 - First release: create, complete, delete and filter tasks; LocalStorage persistence; live statistics; priorities; responsive layout (CSS first, then Tailwind); keyboard accessibility; deployment on Vercel · Primera versión.
 
+[3.1.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v3.1.0
 [3.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v3.0.0
 [2.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v2.0.0
 [1.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v1.0.0
