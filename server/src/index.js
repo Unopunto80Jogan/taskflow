@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "./app.js";
 import { REPO_ROOT, loadConfig } from "./config/env.js";
 import { loadSecurityHeaders } from "./middlewares/security-headers.js";
+import { createRepository } from "./repositories/index.js";
+import { createTaskService } from "./services/task.service.js";
 import { createLogger } from "./utils/logger.js";
 import { resolve } from "node:path";
 
@@ -67,7 +69,10 @@ async function main() {
   const config = loadConfig(); // lanza si falta PORT u otra variable vital: el servidor se niega a arrancar
   const logger = createLogger({ level: config.logLevel });
   const securityHeaders = loadSecurityHeaders(resolve(REPO_ROOT, "vercel.json"), logger);
-  const started = startServer({ config, logger, securityHeaders });
+  // Con DATABASE_URL se conecta a Postgres y aplica las migraciones; si la base no responde, el proceso se niega a
+  // arrancar (mejor que aceptar peticiones que van a fallar) y el orquestador lo reintentará.
+  const taskService = createTaskService({ repository: await createRepository(config, logger) });
+  const started = startServer({ config, logger, taskService, securityHeaders });
 
   // Los manejadores de señales se registran ANTES de que el servidor empiece a escuchar (y por tanto antes de que
   // nadie pueda ver que está arrancado). Si se registraran después, un SIGTERM recibido en ese instante (un orquestador
