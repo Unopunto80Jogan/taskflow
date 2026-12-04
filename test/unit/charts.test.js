@@ -195,3 +195,12 @@ test("localDay usa el calendario local", () => {
   assert.equal(localDay(date.getTime()), "2026-12-04");
   assert.equal(localDay(new Date(2027, 0, 1, 0, 5).getTime()), "2027-01-01");
 });
+
+test("lineChart: al enfocar con el teclado se muestra el último punto", () => {
+  const { dom, doc, tip } = setup();
+  const chart = lineChart(doc, tip, { labels: ["a", "b"], titles: ["Semana A", "Semana B"], series: [{ name: "S", values: [1, 5], color: "done" }], ariaLabel: "x" });
+  chart.querySelector("rect[tabindex]").dispatchEvent(new dom.window.FocusEvent("focus"));
+  assert.match(tip.element.textContent, /Semana B/);
+  chart.querySelector("rect[tabindex]").dispatchEvent(new dom.window.FocusEvent("blur"));
+  assert.equal(tip.element.classList.contains("hidden"), true);
+});

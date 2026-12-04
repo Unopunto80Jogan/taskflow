@@ -4,7 +4,7 @@
 #
 # Comprueba, por este orden:
 #   1. arranca y el healthcheck de Docker pasa a "healthy"
-#   2. la API funciona de verdad (crear, listar, error 400, error 404, borrar)
+#   2. la API funciona de verdad (crear, listar, cronómetro, exportar, importar, estadísticas, errores 400 y 404, borrar)
 #   3. el frontend y las cabeceras de seguridad se sirven
 #   4. no se ejecuta como root y el sistema de archivos puede ser de solo lectura
 #   5. se apaga con orden al recibir SIGTERM (código de salida 0)
@@ -47,11 +47,20 @@ if [ "$status" = "healthy" ]; then ok "el contenedor pasa a 'healthy'"; else fai
 echo "== 2. API"
 check "GET /api/v1/health responde 200"        test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/health")" = 200
 check "GET /api/v1/ready responde 200"         test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/ready")" = 200
+check "/health declara el almacenamiento (sin DATABASE_URL: memory)" bash -c "curl -s '$BASE/api/v1/health' | grep -q '\"storage\":\"memory\"'"
 created="$(curl -s -w '\n%{http_code}' -X POST "$BASE/api/v1/tasks" -H 'Content-Type: application/json' -d '{"title":"Prueba de humo","priority":"high"}')"
 check "POST /tasks responde 201"               test "$(printf '%s' "$created" | tail -n1)" = 201
 id="$(printf '%s' "$created" | head -n1 | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
 check "la tarea creada aparece en GET /tasks"  bash -c "curl -s '$BASE/api/v1/tasks' | grep -q 'Prueba de humo'"
 check "POST sin título responde 400"           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks" -H 'Content-Type: application/json' -d '{}')" = 400
+check "POST /tasks/:id/timer/start responde 200" test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks/${id}/timer/start")" = 200
+check "arrancarlo otra vez responde 409"       test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks/${id}/timer/start")" = 409
+check "POST /tasks/:id/timer/stop responde 200" test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks/${id}/timer/stop")" = 200
+check "GET /tasks/export?format=csv descarga un CSV" bash -c "curl -s -D - -o /dev/null '$BASE/api/v1/tasks/export?format=csv' | grep -qi '^content-type: text/csv'"
+check "POST /tasks/import importa un CSV (201)" test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks/import" -H 'Content-Type: application/json' -d '{"format":"csv","data":"title\r\nImportada\r\n"}')" = 201
+check "una importación inválida responde 400"  test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/tasks/import" -H 'Content-Type: application/json' -d '{"tasks":[{"title":""}]}')" = 400
+check "GET /stats devuelve el informe (200)"   bash -c "curl -s '$BASE/api/v1/stats' | grep -q '\"weekly\"'"
+check "GET /stats con un filtro inválido responde 400" test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/stats?priority=urgente")" = 400
 check "DELETE de un id inexistente responde 404" test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$BASE/api/v1/tasks/999")" = 404
 check "DELETE de la tarea creada responde 204" test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$BASE/api/v1/tasks/${id}")" = 204
 check "una ruta inexistente responde 404 en JSON" bash -c "curl -s '$BASE/api/v1/nada' | grep -q ROUTE_NOT_FOUND"
@@ -60,6 +69,8 @@ check "una URL mal codificada responde 400 sin filtrar trazas" bash -c "! curl -
 echo "== 3. Frontend y cabeceras de seguridad"
 check "GET / sirve la página"                  bash -c "curl -s '$BASE/' | grep -q '<title>TaskFlow'"
 check "el CSS compilado está en la imagen"     test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/css/output.css")" = 200
+check "el panel de estadísticas se sirve (dashboard.html)" bash -c "curl -s '$BASE/dashboard.html' | grep -q 'Panel de estadísticas'"
+check "los módulos del panel se sirven como JavaScript" bash -c "curl -s -D - -o /dev/null '$BASE/js/dashboard/charts.js' | grep -qi '^content-type: .*javascript'"
 headers="$(curl -s -D - -o /dev/null "$BASE/")"
 check "Content-Security-Policy presente"       bash -c "printf '%s' '$headers' | grep -qi '^content-security-policy:'"
 check "X-Content-Type-Options: nosniff"        bash -c "printf '%s' '$headers' | grep -qi '^x-content-type-options: nosniff'"

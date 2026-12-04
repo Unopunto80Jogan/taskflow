@@ -6,6 +6,7 @@ import { createNeonDb } from "../../server/src/db/neon.js";
 import { createLazyRepository, createRepository } from "../../server/src/repositories/index.js";
 import { createMemoryTaskRepository } from "../../server/src/repositories/memory.repository.js";
 import { createLogger } from "../../server/src/utils/logger.js";
+import { createTestDb } from "./pglite-db.mjs";
 
 const SECRET = "s3cr3t-P4ssw0rd";
 const URL_OK = `postgresql://usuario:${SECRET}@ep-ejemplo.eu-central-1.aws.neon.tech/neondb?sslmode=require`;
@@ -157,4 +158,22 @@ test("vercelEnv fija lo propio de una función: sin puerto, sin frontend, detrá
   assert.equal(vercelEnv({ PORT: "8080", TRUST_PROXY: "2" }).PORT, "8080");
   assert.equal(vercelEnv({ TRUST_PROXY: "2" }).TRUST_PROXY, "2");
   assert.equal(vercelEnv({ SERVE_FRONTEND: "true" }).SERVE_FRONTEND, "false", "el frontend nunca lo sirve la función");
+});
+
+test("createRepository con DATABASE_URL migra, informa y devuelve un repositorio que guarda de verdad (conexión inyectada)", async () => {
+  const { db, close } = await createTestDb();
+  const lines = [];
+  const logger = { info: (msg, fields) => lines.push([msg, fields]), warn() {}, error() {}, debug() {} };
+  let receivedUrl = "";
+  const repository = await createRepository({ databaseUrl: "postgresql://u:p@host/db" }, logger, {
+    connect: async (url) => {
+      receivedUrl = url;
+      return db;
+    },
+  });
+  assert.equal(receivedUrl, "postgresql://u:p@host/db");
+  assert.deepEqual(lines, [["storage_ready", { driver: "postgres", persistent: true, migrationsApplied: [1] }]]);
+  assert.ok(!JSON.stringify(lines).includes("p@host"), "el log nunca lleva la cadena de conexión");
+  assert.deepEqual(await repository.findAll(), []);
+  await close();
 });

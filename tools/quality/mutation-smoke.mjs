@@ -36,10 +36,10 @@ const MUTANTS = [
   // solo para matarlo sería hacer trampa con la métrica.
   // --- Cliente: almacén de estado ----------------------------------------------------------------------
   { name: "la tarea nueva se añade al final", file: "public/js/state/store.js", find: "tasks: [task, ...state.tasks.filter((t) => t.id !== task.id)]", to: "tasks: [...state.tasks, task]" },
-  { name: "addTask no valida el título antes de ir a la red", file: "public/js/state/store.js", find: "if (!checked.ok) throw new ValidationError(checked.error);\n      const body", to: "const body" },
+  { name: "addTask no valida el título antes de ir a la red", file: "public/js/state/store.js", find: "if (!checked.ok) throw new ValidationError(checked.error);\n      /** @type {Record<string, unknown>} */\n      const body", to: "/** @type {Record<string, unknown>} */\n      const body" },
   { name: "setStatus acepta cualquier valor", file: "public/js/state/store.js", find: "if (isStatusFilter(status)) setCriteria", to: "if (status) setCriteria" },
   { name: "cambiar un filtro no cancela la edición", file: "public/js/state/store.js", find: "criteria: { ...state.criteria, ...change }, editingId: null,", to: "criteria: { ...state.criteria, ...change }," },
-  { name: "startEdit no comprueba que la tarea exista", file: "public/js/state/store.js", find: "if (state.tasks.some((task) => task.id === id)) setState", to: "if (id) setState" },
+  { name: "startEdit no comprueba que la tarea exista", file: "public/js/state/store.js", find: "if (state.tasks.some((task) => task.id === id)) setState({ editingId: id,", to: "if (id) setState({ editingId: id," },
   { name: "saveEdit no cierra el editor", file: "public/js/state/store.js", find: "replaceTask(asTask(await api.updateTask(id, body))), editingId: null, lastAddedId: null", to: "replaceTask(asTask(await api.updateTask(id, body))), lastAddedId: null" },
   { name: "la búsqueda no se limita a 120 caracteres", file: "public/js/state/store.js", find: "query.slice(0, MAX_TITLE_LENGTH)", to: "query" },
   { name: "toggleTask envía el mismo estado en vez de invertirlo", file: "public/js/state/store.js", find: "{ completed: !current.completed }", to: "{ completed: current.completed }" },
@@ -61,7 +61,7 @@ const MUTANTS = [
   { name: "XSS: el título se escribe con innerHTML", file: "public/js/ui/view.js", find: "title.textContent = task.title;", to: "title.innerHTML = task.title;" },
   { name: "XSS: el mensaje de error de red se escribe con innerHTML", file: "public/js/ui/view.js", find: 'networkErrorMessage.textContent = state.error?.message ?? "";', to: 'networkErrorMessage.innerHTML = state.error?.message ?? "";' },
   { name: "el aviso de error de red nunca se muestra", file: "public/js/ui/view.js", find: "networkError.hidden = state.error === null;", to: "networkError.hidden = true;" },
-  { name: "se dice 'sin tareas' mientras todavía carga", file: "public/js/ui/view.js", find: 'emptyState.hidden = visible.length > 0 || state.status !== "ready";', to: "emptyState.hidden = visible.length > 0;" },
+  { name: "se dice 'sin tareas' mientras todavía carga", file: "public/js/ui/view.js", find: 'emptyState.hidden = state.view !== "list" || visible.length > 0 || state.status !== "ready";', to: 'emptyState.hidden = state.view !== "list" || visible.length > 0;' },
   { name: "el botón de enviar no se desactiva mientras se espera", file: "public/js/ui/view.js", find: "submitButton.disabled = state.busy;", to: "submitButton.disabled = false;" },
   { name: "el contador de resultados no se actualiza", file: "public/js/ui/view.js", find: 'resultsCount.textContent = state.tasks.length === 0 ? "" :', to: 'resultsCount.textContent = true ? "" :' },
   { name: "Limpiar filtros siempre visible", file: "public/js/ui/view.js", find: "clearFiltersButton.hidden = !filtered;", to: "clearFiltersButton.hidden = false;" },
