@@ -28,7 +28,7 @@ export default [
     rules: strictRules,
   },
   {
-    files: ["test/**/*.{js,mjs}", "tools/**/*.mjs", "docs/ai/**/*.{js,mjs}", "eslint.config.js"],
+    files: ["test/**/*.{js,mjs}", "tools/**/*.mjs", "server/**/*.js", "api/**/*.js", "docs/ai/**/*.{js,mjs}", "eslint.config.js"],
     languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: { ...globals.node } },
     rules: strictRules,
   },

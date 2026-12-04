@@ -40,7 +40,7 @@ test("solo permite trabajar dentro de la carpeta del proyecto", async () => {
 test("directory_tree devuelve la estructura de capas de public/js", async () => {
   const tree = JSON.parse(toolText(await call("directory_tree", { path: resolve("public/js") })));
   const names = tree.map((node) => node.name);
-  for (const expected of ["app.js", "main.js", "domain", "infra", "state", "ui"]) assert.ok(names.includes(expected), `falta ${expected}`);
+  for (const expected of ["app.js", "main.js", "api", "domain", "state", "ui"]) assert.ok(names.includes(expected), `falta ${expected}`);
 });
 
 test("search_files encuentra archivos por subcadena (en esta versión no es un glob)", async () => {

@@ -65,7 +65,7 @@ test("el HTML no carga recursos de otros orígenes", () => {
 });
 
 test("el código JavaScript no usa eval, new Function ni document.write", () => {
-  const files = ["app.js", "main.js", "domain/tasks.js", "domain/validation.js", "infra/storage.js", "state/store.js", "ui/view.js"];
+  const files = ["app.js", "main.js", "domain/tasks.js", "domain/validation.js", "api/client.js", "state/store.js", "ui/view.js"];
   for (const file of files) {
     const source = readFileSync(`public/js/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
     assert.doesNotMatch(source, /\beval\s*\(|new\s+Function\s*\(|document\.write\s*\(|\.innerHTML\s*=|insertAdjacentHTML/, file);

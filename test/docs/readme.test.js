@@ -43,7 +43,9 @@ test("cada script de package.json aparece documentado en ambos README", () => {
   for (const name of Object.keys(pkg.scripts)) {
     if (name.startsWith("ai:")) continue; // se documentan en docs/ai
     for (const file of ["README.md", "README.es.md"]) {
-      if (!read(file).includes(`npm run ${name}`) && !(name === "test" && read(file).includes("npm test"))) undocumented.push(`${file}: ${name}`);
+      // `npm test` y `npm start` no llevan `run`: se aceptan igualmente
+      const shortForm = (name === "test" && read(file).includes("npm test")) || (name === "start" && read(file).includes("npm start"));
+      if (!read(file).includes(`npm run ${name}`) && !shortForm) undocumented.push(`${file}: ${name}`);
     }
   }
   assert.deepEqual(undocumented, []);

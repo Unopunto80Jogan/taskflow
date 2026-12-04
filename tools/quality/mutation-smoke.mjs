@@ -5,43 +5,103 @@
  *
  * Uso: node tools/quality/mutation-smoke.mjs
  * Seguridad: cada archivo se restaura siempre (también si se interrumpe con Ctrl+C).
+ *
+ * Cada mutante indica qué carpetas de tests ejecutar (`tests`); por defecto, las del cliente. Así el servidor
+ * se prueba con sus propios tests y la prueba completa sigue siendo rápida.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { listTestFiles } from "./test-files.mjs";
 
+const CLIENT = ["test/unit", "test/integration"];
+const SERVER = ["test/server"];
+const FULL = [...CLIENT, ...SERVER];
+
+/** @type {Array<{ name: string, file: string, find: string, to: string, tests?: string[] }>} */
 const MUTANTS = [
-  { name: "removeTask elimina las que NO coinciden", file: "public/js/domain/tasks.js", find: "tasks.filter((task) => task.id !== id)", to: "tasks.filter((task) => task.id === id)" },
-  { name: "toggleTask no invierte el estado", file: "public/js/domain/tasks.js", find: "completed: !task.completed } : task", to: "completed: task.completed } : task" },
+  // --- Cliente: dominio (reglas puras de lectura) -------------------------------------------------------
   { name: "getStats divide entre cero", file: "public/js/domain/tasks.js", find: "progress: total === 0 ? 0 : Math.round((completed / total) * 100)", to: "progress: Math.round((completed / total) * 100)" },
   { name: "filtro pending devuelve las completadas", file: "public/js/domain/tasks.js", find: 'if (status === "pending" && task.completed) return false;', to: 'if (status === "pending" && !task.completed) return false;' },
   { name: "el filtro de prioridad se ignora", file: "public/js/domain/tasks.js", find: 'if (priority !== "all" && task.priority !== priority) return false;', to: "" },
   { name: "la búsqueda no quita las tildes", file: "public/js/domain/tasks.js", find: '.replace(/[\\u0300-\\u036f]/g, "")', to: "" },
   { name: "la búsqueda exige solo UNA palabra en vez de todas", file: "public/js/domain/tasks.js", find: "terms.every((term) => title.includes(term))", to: "terms.some((term) => title.includes(term))" },
-  { name: "updateTask no valida el título", file: "public/js/domain/tasks.js", find: "if (!result.ok) throw new ValidationError(result.error);\n    title = result.value;", to: "title = String(changes.title);" },
-  { name: "updateTask acepta prioridades inexistentes", file: "public/js/domain/tasks.js", find: 'if ("priority" in changes && !isPriority(changes.priority)) throw new ValidationError("La prioridad no es válida.");', to: "" },
-  { name: "clearCompleted borra las pendientes", file: "public/js/domain/tasks.js", find: "export function clearCompleted(tasks) {\n  return tasks.filter((task) => !task.completed);", to: "export function clearCompleted(tasks) {\n  return tasks.filter((task) => task.completed);" },
   { name: "sanitizeTasks admite ids repetidos", file: "public/js/domain/tasks.js", find: "if (!isTask(item) || seen.has(item.id)) continue;", to: "if (!isTask(item)) continue;" },
   { name: "límite de título exclusivo (>= en vez de >)", file: "public/js/domain/validation.js", find: "value.length > MAX_TITLE_LENGTH", to: "value.length >= MAX_TITLE_LENGTH" },
   { name: "normalizeTitle no colapsa espacios", file: "public/js/domain/validation.js", find: '.replace(/\\s+/g, " ")', to: "" },
-  { name: "la tarea nueva se añade al final", file: "public/js/state/store.js", find: "tasks: [task, ...state.tasks]", to: "tasks: [...state.tasks, task]" },
-  { name: "se persiste aunque no cambien las tareas", file: "public/js/state/store.js", find: "if (state.tasks !== previous.tasks) storage.save(state.tasks);", to: "storage.save(state.tasks);" },
+
+  // Mutante EQUIVALENTE descartado a propósito: `chain = run.then(() => undefined, () => undefined)` frente a `chain = run`.
+  // `enqueue` solo recibe operaciones envueltas por `mutate`, que captura todos los errores, así que `run` nunca se
+  // rechaza y esa protección es una defensa para futuros llamadores, no una rama alcanzable. Escribir un test artificial
+  // solo para matarlo sería hacer trampa con la métrica.
+  // --- Cliente: almacén de estado ----------------------------------------------------------------------
+  { name: "la tarea nueva se añade al final", file: "public/js/state/store.js", find: "tasks: [task, ...state.tasks.filter((t) => t.id !== task.id)]", to: "tasks: [...state.tasks, task]" },
+  { name: "addTask no valida el título antes de ir a la red", file: "public/js/state/store.js", find: "if (!checked.ok) throw new ValidationError(checked.error);\n      const body", to: "const body" },
   { name: "setStatus acepta cualquier valor", file: "public/js/state/store.js", find: "if (isStatusFilter(status)) setCriteria", to: "if (status) setCriteria" },
   { name: "cambiar un filtro no cancela la edición", file: "public/js/state/store.js", find: "criteria: { ...state.criteria, ...change }, editingId: null,", to: "criteria: { ...state.criteria, ...change }," },
   { name: "startEdit no comprueba que la tarea exista", file: "public/js/state/store.js", find: "if (state.tasks.some((task) => task.id === id)) setState", to: "if (id) setState" },
-  { name: "saveEdit no cierra el editor", file: "public/js/state/store.js", find: "setState({ tasks: updateTask(state.tasks, id, changes), editingId: null, lastAddedId: null });", to: "setState({ tasks: updateTask(state.tasks, id, changes), lastAddedId: null });" },
+  { name: "saveEdit no cierra el editor", file: "public/js/state/store.js", find: "replaceTask(asTask(await api.updateTask(id, body))), editingId: null, lastAddedId: null", to: "replaceTask(asTask(await api.updateTask(id, body))), lastAddedId: null" },
   { name: "la búsqueda no se limita a 120 caracteres", file: "public/js/state/store.js", find: "query.slice(0, MAX_TITLE_LENGTH)", to: "query" },
-  { name: "save no serializa a JSON", file: "public/js/infra/storage.js", find: "backend.setItem(STORAGE_KEY, JSON.stringify(tasks));", to: "backend.setItem(STORAGE_KEY, String(tasks));" },
-  { name: "load no comprueba que sea un array", file: "public/js/infra/storage.js", find: "return Array.isArray(data) ? data : [];", to: "return data;" },
+  { name: "toggleTask envía el mismo estado en vez de invertirlo", file: "public/js/state/store.js", find: "{ completed: !current.completed }", to: "{ completed: current.completed }" },
+  { name: "removeTask no quita la tarea de la lista", file: "public/js/state/store.js", find: "return { tasks: state.tasks.filter((task) => task.id !== id), editingId:", to: "return { tasks: state.tasks, editingId:" },
+  { name: "las operaciones de escritura ya no van en serie", file: "public/js/state/store.js", find: "const run = chain.then(operation);", to: "const run = operation();" },
+  { name: "busy no se apaga al terminar", file: "public/js/state/store.js", find: "if (pending === 0) setState({ busy: false });", to: "" },
+  { name: "un 404 no resincroniza la lista", file: "public/js/state/store.js", find: "          await refresh();\n          return false;", to: "          return false;" },
+  { name: "un suscriptor roto rompe el almacén en vez de aislarse", file: "public/js/state/store.js", find: 'console.error("Error en un suscriptor del estado:", error);', to: "throw error;" },
+  { name: "los datos del servidor no se saneán al cargar", file: "public/js/state/store.js", find: 'setState({ tasks: sanitizeTasks(await api.listTasks()), status: "ready" });', to: 'setState({ tasks: await api.listTasks(), status: "ready" });' },
+
+  // --- Cliente: capa de red -----------------------------------------------------------------------------
+  { name: "un 5xx deja pasar el mensaje técnico del servidor", file: "public/js/api/client.js", find: "else if (response.status >= 500) message = MESSAGES.SERVER_ERROR;", to: "else if (response.status >= 500 && false) message = MESSAGES.SERVER_ERROR;" },
+  { name: "la petición no tiene tiempo máximo", file: "public/js/api/client.js", find: "const timer = setTimeout(() => controller.abort(), timeoutMs);", to: "const timer = setTimeout(() => {}, timeoutMs);" },
+  { name: "el id no se codifica en la URL", file: "public/js/api/client.js", find: "request(\"PATCH\", `/tasks/${encodeURIComponent(id)}`, changes)", to: "request(\"PATCH\", `/tasks/${id}`, changes)" },
+  { name: "ningún fallo se considera reintentable", file: "public/js/api/client.js", find: "return this.status === 0 || this.status >= 500 || this.status === 429;", to: "return false;" },
+  { name: "listTasks acepta respuestas que no son una lista", file: "public/js/api/client.js", find: "if (!Array.isArray(data)) throw", to: "if (false) throw" },
+
+  // --- Cliente: vista y eventos -------------------------------------------------------------------------
   { name: "XSS: el título se escribe con innerHTML", file: "public/js/ui/view.js", find: "title.textContent = task.title;", to: "title.innerHTML = task.title;" },
-  { name: "se pierde el foco al eliminar", file: "public/js/app.js", find: "    view.focusAfterRemove();\n", to: "" },
-  { name: "se pierde el foco al completar", file: "public/js/app.js", find: '    view.focusTask(id, ".task-check");', to: "" },
-  { name: "se pierde el foco tras guardar la edición", file: "public/js/app.js", find: '      view.focusTask(edit.id, ".task-edit");', to: "" },
-  { name: "cualquier tecla cancela la edición", file: "public/js/app.js", find: 'if (event.key !== "Escape") return;', to: "" },
-  { name: "al abrir la edición no se enfoca el título", file: "public/js/app.js", find: "      view.focusEditTitle();\n", to: "" },
+  { name: "XSS: el mensaje de error de red se escribe con innerHTML", file: "public/js/ui/view.js", find: 'networkErrorMessage.textContent = state.error?.message ?? "";', to: 'networkErrorMessage.innerHTML = state.error?.message ?? "";' },
+  { name: "el aviso de error de red nunca se muestra", file: "public/js/ui/view.js", find: "networkError.hidden = state.error === null;", to: "networkError.hidden = true;" },
+  { name: "se dice 'sin tareas' mientras todavía carga", file: "public/js/ui/view.js", find: 'emptyState.hidden = visible.length > 0 || state.status !== "ready";', to: "emptyState.hidden = visible.length > 0;" },
+  { name: "el botón de enviar no se desactiva mientras se espera", file: "public/js/ui/view.js", find: "submitButton.disabled = state.busy;", to: "submitButton.disabled = false;" },
   { name: "el contador de resultados no se actualiza", file: "public/js/ui/view.js", find: 'resultsCount.textContent = state.tasks.length === 0 ? "" :', to: 'resultsCount.textContent = true ? "" :' },
   { name: "Limpiar filtros siempre visible", file: "public/js/ui/view.js", find: "clearFiltersButton.hidden = !filtered;", to: "clearFiltersButton.hidden = false;" },
+  { name: "un envío mientras hay una operación en curso duplica la tarea", file: "public/js/app.js", find: "    if (store.getState().busy) return;", to: "    if (false) return;" },
+  { name: "se pierde el foco al eliminar", file: "public/js/app.js", find: "    view.focusAfterRemove();\n", to: "" },
+  { name: "se pierde el foco al completar", file: "public/js/app.js", find: '    view.focusTask(id, ".task-check");', to: "" },
+  { name: "se pierde el foco tras guardar la edición", file: "public/js/app.js", find: 'view.focusTask(edit.id, ".task-edit");', to: "void 0;" },
+  { name: "cualquier tecla cancela la edición", file: "public/js/app.js", find: 'if (event.key !== "Escape") return;', to: "" },
+  { name: "al abrir la edición no se enfoca el título", file: "public/js/app.js", find: "      view.focusEditTitle();\n", to: "" },
+
+  // --- Servidor: lógica de negocio y validación ---------------------------------------------------------
+  { name: "borrar o editar un id inexistente ya no lanza NOT_FOUND", file: "server/src/services/task.service.js", find: "if (index === -1) throw new Error(NOT_FOUND);", to: "", tests: SERVER },
+  { name: "la tarea nueva se guarda al final en vez de la primera", file: "server/src/services/task.service.js", find: "tasks = [task, ...tasks];", to: "tasks = [...tasks, task];", tests: SERVER },
+  { name: "eliminarCompletadas borra las pendientes", file: "server/src/services/task.service.js", find: "tasks = tasks.filter((task) => !task.completed);", to: "tasks = tasks.filter((task) => task.completed);", tests: SERVER },
+  { name: "el servicio devuelve referencias internas en vez de copias", file: "server/src/services/task.service.js", find: "const copy = (task) => ({ ...task });", to: "const copy = (task) => task;", tests: SERVER },
+  { name: "un título vacío se acepta", file: "server/src/validators/task.validator.js", find: 'if (title.length === 0) return { error: "El título no puede estar vacío." };', to: "", tests: SERVER },
+  { name: "el límite de título del servidor es exclusivo", file: "server/src/validators/task.validator.js", find: "if (title.length > MAX_TITLE_LENGTH)", to: "if (title.length >= MAX_TITLE_LENGTH)", tests: SERVER },
+  { name: "POST acepta campos que no debería (asignación masiva)", file: "server/src/validators/task.validator.js", find: 'const errors = unknownFields(input, ["title", "priority"]);', to: "const errors = [];", tests: SERVER },
+  { name: "completed acepta cualquier tipo", file: "server/src/validators/task.validator.js", find: 'if (typeof value !== "boolean") return { error: "completed debe ser true o false." };', to: "", tests: SERVER },
+  { name: "PATCH acepta un cuerpo vacío", file: "server/src/validators/task.validator.js", find: "if (errors.length === 0 && Object.keys(value).length === 0) {", to: "if (false) {", tests: SERVER },
+
+  // --- Servidor: HTTP, errores y seguridad --------------------------------------------------------------
+  { name: "crear responde 200 en vez de 201", file: "server/src/controllers/task.controller.js", find: "return res.status(201).location(", to: "return res.status(200).location(", tests: SERVER },
+  { name: "borrar responde 200 en vez de 204", file: "server/src/controllers/task.controller.js", find: "taskService.eliminarTarea(req.params.id);\n      res.status(204).end();", to: "taskService.eliminarTarea(req.params.id);\n      res.status(200).end();", tests: SERVER },
+  { name: "DELETE sobre la colección borra sin exigir ?completed=true", file: "server/src/controllers/task.controller.js", find: 'if (req.query.completed !== "true") {', to: "if (false) {", tests: SERVER },
+  { name: "el 404 de NOT_FOUND se convierte en 500", file: "server/src/middlewares/error-handler.js", find: "if (error.message === NOT_FOUND) {", to: "if (false) {", tests: SERVER },
+  { name: "el 500 filtra el mensaje técnico al cliente", file: "server/src/middlewares/error-handler.js", find: 'message: "Error interno del servidor"', to: "message: String(error.message)", tests: SERVER },
+  { name: "los errores 4xx de Express se convierten en 500", file: "server/src/middlewares/error-handler.js", find: "(clientStatus) >= 400", to: "(clientStatus) >= 600", tests: SERVER },
+  { name: "el límite de peticiones no limita", file: "server/src/middlewares/rate-limit.js", find: "if (entry.count > max) {", to: "if (false) {", tests: SERVER },
+  { name: "CORS abierto a cualquier origen", file: "server/src/app.js", find: "origin: [...config.corsOrigins],", to: 'origin: "*",', tests: SERVER },
+  { name: "no se aplican las cabeceras de seguridad", file: "server/src/app.js", find: "app.use(securityHeadersMiddleware(securityHeaders));", to: "", tests: SERVER },
+  { name: "se anuncia la tecnología del servidor (X-Powered-By)", file: "server/src/app.js", find: 'app.disable("x-powered-by");', to: "", tests: SERVER },
+  { name: "el límite del cuerpo JSON es de 10 MB", file: "server/src/app.js", find: 'express.json({ limit: "10kb" })', to: 'express.json({ limit: "10mb" })', tests: SERVER },
+  { name: "no se exige Content-Type: application/json", file: "server/src/app.js", find: "api.use(requireJson);", to: "", tests: SERVER },
+  { name: "las respuestas de la API se pueden cachear", file: "server/src/app.js", find: "api.use(noStore);", to: "", tests: SERVER },
+  { name: "al apagar no se marca el servidor como no listo", file: "server/src/index.js", find: "app.locals.state.shuttingDown = true;", to: "", tests: SERVER },
+  { name: "un X-Request-Id peligroso del cliente se acepta", file: "server/src/middlewares/request-id.js", find: "incoming && SAFE_ID.test(incoming) ?", to: "incoming ?", tests: SERVER },
+  { name: "el 405 no informa de los verbos permitidos", file: "server/src/middlewares/method-not-allowed.js", find: '      .set("Allow", allowed.join(", "))\n      .status(405)', to: "      .status(405)", tests: SERVER },
+  { name: "el servidor arranca sin PORT", file: "server/src/config/env.js", find: 'if (env.PORT === undefined || String(env.PORT).trim() === "") throw', to: "if (false) throw", tests: SERVER },
+  { name: "CORS_ORIGIN admite orígenes con ruta", file: "server/src/config/env.js", find: "if (parsed.origin !== origin) throw", to: "if (false) throw", tests: SERVER },
 ];
 
 const originals = new Map();
@@ -54,17 +114,22 @@ process.on("SIGINT", () => {
 });
 
 const { NODE_TEST_CONTEXT: _ignored, ...env } = process.env;
+// MUTATION_ONLY=<texto> ejecuta solo los mutantes cuyo nombre lo contiene (útil tras un cambio pequeño, sin repetir los 67)
+const only = process.env.MUTATION_ONLY ? new RegExp(process.env.MUTATION_ONLY, "i") : null;
 let survivors = 0;
+
+/** @param {string[]} dirs */
+const runTests = (dirs) => spawnSync(process.execPath, ["--test", ...listTestFiles(dirs)], { env, encoding: "utf8" });
 
 try {
   // Antes de mutar, los tests deben pasar: si no, el resultado no significaría nada.
-  const baseline = spawnSync(process.execPath, ["--test", ...listTestFiles(["test/unit", "test/integration"])], { env, encoding: "utf8" });
+  const baseline = runTests(FULL);
   if (baseline.status !== 0) {
     console.error("Los tests ya fallan SIN mutar. Arréglalos primero.\n" + baseline.stdout.slice(-800));
     process.exit(2);
   }
 
-  for (const mutant of MUTANTS) {
+  for (const mutant of MUTANTS.filter((x) => !only || only.test(x.name))) {
     const path = resolve(mutant.file);
     const source = readFileSync(path, "utf8");
     if (!source.includes(mutant.find)) {
@@ -73,8 +138,8 @@ try {
       continue;
     }
     originals.set(path, source);
-    writeFileSync(path, source.replace(mutant.find, mutant.to));
-    const run = spawnSync(process.execPath, ["--test", ...listTestFiles(["test/unit", "test/integration"])], { env, encoding: "utf8" });
+    writeFileSync(path, source.replace(mutant.find, () => mutant.to));
+    const run = runTests(mutant.tests ?? CLIENT);
     writeFileSync(path, source);
     originals.delete(path);
 
@@ -86,6 +151,7 @@ try {
   restoreAll();
 }
 
-const killedCount = MUTANTS.length - survivors;
-console.log(`\nMutantes detectados: ${killedCount}/${MUTANTS.length}`);
+const executed = MUTANTS.filter((x) => !only || only.test(x.name)).length;
+const killedCount = executed - survivors;
+console.log(`\nMutantes detectados: ${killedCount}/${executed}`);
 process.exit(survivors === 0 ? 0 : 1);

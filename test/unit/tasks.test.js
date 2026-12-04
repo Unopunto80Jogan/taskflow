@@ -2,8 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CRITERIA,
-  clearCompleted,
-  createTask,
   filterTasks,
   getStats,
   hasActiveCriteria,
@@ -11,45 +9,20 @@ import {
   isTask,
   matchesQuery,
   normalizeSearchText,
-  removeTask,
   sanitizeTasks,
-  toggleTask,
-  updateTask,
 } from "../../public/js/domain/tasks.js";
-import { ValidationError } from "../../public/js/domain/validation.js";
 
 /** Tarea de prueba con valores por defecto. */
 const make = (overrides = {}) => ({ id: "1", title: "tarea", completed: false, priority: "medium", createdAt: 1, ...overrides });
 
-// ---------------------------------------------------------------- createTask
-test("createTask crea una tarea con id y fecha inyectados (determinista)", () => {
-  const task = createTask("  Estudiar  ", "high", { generateId: () => "fijo", now: () => 123 });
-  assert.deepEqual(task, { id: "fijo", title: "Estudiar", completed: false, priority: "high", createdAt: 123 });
-});
-
-test("createTask genera ids únicos por defecto", () => {
-  const ids = new Set(Array.from({ length: 200 }, () => createTask("x").id));
-  assert.equal(ids.size, 200);
-});
-
-test("createTask lanza ValidationError si el título es inválido", () => {
-  assert.throws(() => createTask("   "), ValidationError);
-  assert.throws(() => createTask("a".repeat(121)), ValidationError);
-});
-
-test("createTask corrige prioridades inválidas a medium", () => {
-  assert.equal(createTask("x", "urgente").priority, "medium");
-  assert.equal(createTask("x").priority, "medium");
-});
 
 // ---------------------------------------------------------------- inmutabilidad
-test("toggleTask, removeTask, clearCompleted y filterTasks NO mutan el array de entrada", () => {
+test("filterTasks, getStats y sanitizeTasks NO mutan sus argumentos", () => {
   const tasks = Object.freeze([Object.freeze(make({ id: "a" })), Object.freeze(make({ id: "b", completed: true }))]);
   // Con objetos congelados, cualquier mutación lanzaría un TypeError en modo estricto (los módulos ES lo son).
-  assert.doesNotThrow(() => toggleTask(tasks, "a"));
-  assert.doesNotThrow(() => removeTask(tasks, "a"));
-  assert.doesNotThrow(() => clearCompleted(tasks));
-  assert.doesNotThrow(() => filterTasks(tasks, "pending"));
+  assert.doesNotThrow(() => filterTasks(tasks, { status: "pending", priority: "high", query: "x" }));
+  assert.doesNotThrow(() => getStats(tasks));
+  assert.doesNotThrow(() => sanitizeTasks(tasks));
   assert.equal(tasks[0].completed, false);
   assert.equal(tasks.length, 2);
 });
@@ -61,32 +34,6 @@ test("filterTasks sin criterios devuelve una copia, no la misma referencia", () 
   assert.notEqual(result, tasks);
 });
 
-// ---------------------------------------------------------------- operaciones
-test("toggleTask invierte solo la tarea indicada (y es reversible)", () => {
-  const tasks = [make({ id: "a" }), make({ id: "b" })];
-  const once = toggleTask(tasks, "a");
-  assert.deepEqual(once.map((t) => t.completed), [true, false]);
-  assert.deepEqual(toggleTask(once, "a"), tasks);
-});
-
-test("toggleTask con un id inexistente no cambia nada", () => {
-  const tasks = [make({ id: "a" })];
-  assert.deepEqual(toggleTask(tasks, "zzz"), tasks);
-});
-
-test("removeTask con un id inexistente NO elimina nada (regresión del fallo B2 de la comparativa)", () => {
-  const tasks = [make({ id: "a" }), make({ id: "b" })];
-  assert.deepEqual(removeTask(tasks, "zzz"), tasks);
-});
-
-test("removeTask elimina solo la indicada", () => {
-  assert.deepEqual(removeTask([make({ id: "a" }), make({ id: "b" })], "a").map((t) => t.id), ["b"]);
-});
-
-test("clearCompleted deja solo las pendientes", () => {
-  const tasks = [make({ id: "a", completed: true }), make({ id: "b" })];
-  assert.deepEqual(clearCompleted(tasks).map((t) => t.id), ["b"]);
-});
 
 test("filterTasks por estado", () => {
   const tasks = [make({ id: "a", completed: true }), make({ id: "b" })];
@@ -148,42 +95,6 @@ test("hasActiveCriteria detecta cualquier filtro activo", () => {
   assert.equal(hasActiveCriteria({ query: "   " }), false, "una búsqueda solo con espacios no filtra");
 });
 
-// ---------------------------------------------------------------- edición
-test("updateTask cambia título y prioridad y conserva el resto", () => {
-  const tasks = [make({ id: "a", completed: true, createdAt: 9 }), make({ id: "b" })];
-  const [edited, other] = updateTask(tasks, "a", { title: "  Nuevo   título ", priority: "high" });
-  assert.deepEqual(edited, { id: "a", title: "Nuevo título", completed: true, priority: "high", createdAt: 9 });
-  assert.deepEqual(other, tasks[1]);
-});
-
-test("updateTask solo aplica las propiedades presentes", () => {
-  const tasks = [make({ id: "a", title: "igual", priority: "low" })];
-  assert.equal(updateTask(tasks, "a", { priority: "high" })[0].title, "igual");
-  assert.equal(updateTask(tasks, "a", { title: "otro" })[0].priority, "low");
-});
-
-test("updateTask valida el título con las mismas reglas que createTask", () => {
-  const tasks = [make({ id: "a" })];
-  assert.throws(() => updateTask(tasks, "a", { title: "   " }), ValidationError);
-  assert.throws(() => updateTask(tasks, "a", { title: "x".repeat(121) }), ValidationError);
-});
-
-test("updateTask rechaza una prioridad inexistente en vez de cambiarla en silencio", () => {
-  assert.throws(() => updateTask([make({ id: "a" })], "a", { priority: "urgente" }), /prioridad/i);
-});
-
-test("updateTask con un id inexistente devuelve una copia sin cambios", () => {
-  const tasks = [make({ id: "a" })];
-  const result = updateTask(tasks, "zzz", { title: "x" });
-  assert.deepEqual(result, tasks);
-  assert.notEqual(result, tasks);
-});
-
-test("updateTask no muta el array ni las tareas de entrada", () => {
-  const tasks = Object.freeze([Object.freeze(make({ id: "a" }))]);
-  assert.doesNotThrow(() => updateTask(tasks, "a", { title: "nuevo", priority: "high" }));
-  assert.equal(tasks[0].title, "tarea");
-});
 
 test("isStatusFilter", () => {
   assert.equal(isStatusFilter("pending"), true);

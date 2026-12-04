@@ -1,0 +1,42 @@
+# Todo lo que NO debe entrar en el contexto de construcción: más rápido, más pequeño y, sobre todo, más seguro
+# (aquí no puede colarse ningún secreto ni el historial de Git).
+
+# Dependencias y artefactos: se instalan y generan dentro de la imagen
+node_modules
+**/node_modules
+public/css/output.css
+coverage
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Control de versiones y editor
+.git
+.gitignore
+.gitattributes
+.vscode
+.idea
+.cursor
+.cursorignore
+.vercel
+
+# Solo sirve para desarrollo y verificación, no para ejecutar
+test
+tools
+docs
+.github
+*.md
+!server/README.md
+Dockerfile
+docker-compose*.yml
+.dockerignore
+eslint.config.js
+tsconfig*.json
+.editorconfig
+.nvmrc
+assets

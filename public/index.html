@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="TaskFlow: gestor de tareas simple. Crea, completa, filtra y elimina tareas." />
+    <!-- Prefijo de la API REST. Mismo origen por defecto; la CSP (connect-src) solo permite hablar con el propio origen. -->
+    <meta name="api-base-url" content="/api/v1" />
     <title>TaskFlow</title>
     <link rel="stylesheet" href="css/output.css" />
   </head>
@@ -77,6 +79,31 @@
           </div>
           <!-- aria-live: se anuncia cuántas tareas se muestran al cambiar los filtros -->
           <p id="results-count" class="mb-3 text-sm text-slate-500" aria-live="polite"></p>
+
+          <!-- Estados de red. `hidden` va en el contenedor (sin display propio) porque una clase como flex anularía el atributo. -->
+          <div id="network-status" role="status" hidden>
+            <div class="mb-3 flex items-center gap-2 text-sm text-slate-500">
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent motion-reduce:animate-none" aria-hidden="true"></span>
+              <span id="network-status-text">Cargando tareas…</span>
+            </div>
+          </div>
+          <div id="network-error" role="alert" hidden>
+            <div class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p id="network-error-message"></p>
+              <div class="mt-2 flex gap-2">
+                <div id="retry-wrapper" hidden>
+                  <button id="retry-load" type="button"
+                    class="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300">
+                    Reintentar
+                  </button>
+                </div>
+                <button id="dismiss-error" type="button"
+                  class="rounded-lg border border-red-300 px-3 py-1 font-semibold text-red-800 transition hover:bg-red-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300">
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
 
           <ul id="task-list" class="flex flex-col gap-2" aria-label="Lista de tareas"></ul>
           <p id="empty-state" class="p-4 text-center text-slate-500" hidden></p>

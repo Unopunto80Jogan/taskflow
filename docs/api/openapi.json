@@ -1,0 +1,222 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TaskFlow API",
+    "version": "3.0.0",
+    "description": "API REST de TaskFlow (gestor de tareas). Recursos sustantivos, verbos HTTP con su semántica (GET seguro e idempotente, POST crea con 201, PUT reemplaza, PATCH modifica, DELETE responde 204) y errores uniformes.\n\nLos datos viven en memoria: se pierden al reiniciar el servidor (persistencia simulada, ver ADR 0003).",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "servers": [
+    { "url": "http://localhost:3000/api/v1", "description": "Desarrollo local" },
+    { "url": "https://taskflow-eosin-five.vercel.app/api/v1", "description": "Vercel (cuando el backend está desplegado)" }
+  ],
+  "tags": [
+    { "name": "Tareas", "description": "Gestión de tareas" },
+    { "name": "Salud", "description": "Sondas para orquestadores y monitorización" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Salud"],
+        "operationId": "getHealth",
+        "summary": "Liveness: el proceso está vivo",
+        "description": "No se somete al límite de peticiones. Responde 200 mientras el proceso funcione, también durante el apagado.",
+        "responses": {
+          "200": {
+            "description": "El servidor está vivo",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": ["Salud"],
+        "operationId": "getReady",
+        "summary": "Readiness: puede recibir tráfico",
+        "description": "200 cuando está listo; 503 mientras se apaga (el balanceador debe dejar de enviarle tráfico).",
+        "responses": {
+          "200": { "description": "Listo para recibir tráfico", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } } } },
+          "503": { "description": "Apagándose", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } } } }
+        }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "tags": ["Tareas"],
+        "operationId": "listTasks",
+        "summary": "Lista todas las tareas (la más reciente primero)",
+        "responses": {
+          "200": { "description": "Lista de tareas (puede estar vacía)", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } } } },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Tareas"],
+        "operationId": "createTask",
+        "summary": "Crea una tarea",
+        "description": "No es idempotente: repetirla crea tareas distintas. El título se normaliza (espacios colapsados y recortados).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCreate" }, "examples": { "completa": { "value": { "title": "Estudiar Express", "priority": "high" } }, "minima": { "value": { "title": "Comprar pan" } } } } } },
+        "responses": {
+          "201": { "description": "Creada", "headers": { "Location": { "description": "URL de la nueva tarea", "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Tareas"],
+        "operationId": "deleteCompletedTasks",
+        "summary": "Borra todas las tareas completadas",
+        "description": "Exige `?completed=true`: un DELETE sobre la colección nunca vacía todo por accidente.",
+        "parameters": [{ "name": "completed", "in": "query", "required": true, "schema": { "type": "string", "enum": ["true"] } }],
+        "responses": {
+          "204": { "description": "Borradas (aunque no hubiera ninguna)" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Identificador de la tarea (UUID)" }],
+      "get": {
+        "tags": ["Tareas"],
+        "operationId": "getTask",
+        "summary": "Obtiene una tarea",
+        "responses": {
+          "200": { "description": "La tarea", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "put": {
+        "tags": ["Tareas"],
+        "operationId": "replaceTask",
+        "summary": "Reemplaza una tarea (idempotente)",
+        "description": "Sustituye todos los campos editables. Si falta alguno se responde 400 (un reemplazo no adivina lo omitido; para cambios parciales usa PATCH). No crea el recurso si no existe.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskReplace" } } } },
+        "responses": {
+          "200": { "description": "La tarea reemplazada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "tags": ["Tareas"],
+        "operationId": "updateTask",
+        "summary": "Modifica parcialmente una tarea",
+        "description": "Solo cambia los campos enviados (por ejemplo, marcar como completada sin tocar el título). Al menos un campo.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPatch" }, "examples": { "completar": { "value": { "completed": true } } } } } },
+        "responses": {
+          "200": { "description": "La tarea modificada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Tareas"],
+        "operationId": "deleteTask",
+        "summary": "Elimina una tarea",
+        "responses": {
+          "204": { "description": "Eliminada (sin cuerpo)" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Priority": { "type": "string", "enum": ["low", "medium", "high"] },
+      "Task": {
+        "type": "object",
+        "required": ["id", "title", "completed", "priority", "createdAt"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "completed": { "type": "boolean" },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "createdAt": { "type": "integer", "description": "Milisegundos desde 1970" }
+        }
+      },
+      "TaskCreate": {
+        "type": "object",
+        "required": ["title"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Tras normalizar los espacios" },
+          "priority": { "$ref": "#/components/schemas/Priority", "default": "medium" }
+        }
+      },
+      "TaskReplace": {
+        "type": "object",
+        "required": ["title", "priority", "completed"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "completed": { "type": "boolean" }
+        }
+      },
+      "TaskPatch": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "completed": { "type": "boolean" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "version", "uptimeSeconds"],
+        "properties": { "status": { "type": "string", "enum": ["ok"] }, "version": { "type": "string" }, "uptimeSeconds": { "type": "integer" } }
+      },
+      "Ready": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string", "enum": ["ready", "shutting_down"] } }
+      },
+      "FieldError": {
+        "type": "object",
+        "required": ["field", "message"],
+        "properties": { "field": { "type": "string" }, "message": { "type": "string" } }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "description": "Código estable para programas: VALIDATION_ERROR, INVALID_JSON, NOT_FOUND, ROUTE_NOT_FOUND, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE, PAYLOAD_TOO_LARGE, RATE_LIMITED, BAD_REQUEST, INTERNAL_ERROR" },
+              "message": { "type": "string", "description": "Texto para personas. En un 500 siempre es genérico: nunca incluye detalles técnicos." },
+              "details": { "type": "array", "items": { "$ref": "#/components/schemas/FieldError" } }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": { "description": "Datos no válidos (VALIDATION_ERROR con `details` por campo) o JSON mal formado (INVALID_JSON)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "La tarea no existe (NOT_FOUND)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "PayloadTooLarge": { "description": "Cuerpo mayor de 10 KB", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "UnsupportedMediaType": { "description": "El Content-Type debe ser application/json", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "RateLimited": {
+        "description": "Demasiadas peticiones",
+        "headers": { "Retry-After": { "description": "Segundos hasta poder reintentar", "schema": { "type": "integer" } } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}

@@ -3,6 +3,30 @@
 All notable changes to this project are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 Todos los cambios relevantes se documentan aquí.
 
+## [3.0.0] - 2026-12-03
+
+### Added · Añadido
+- **REST API** with Node.js and Express 5 (`server/`, an npm workspace): layered architecture (routes → controllers → services), strict validation at the network boundary, custom middlewares (request id, structured logging, rate limiting, security headers, CORS allow-list), global error handling with a generic 500, graceful shutdown, `/health` and `/ready` · **API REST** con Node.js y Express 5 (`server/`, un workspace de npm): arquitectura por capas, validación estricta en la frontera de red, middlewares propios, manejo global de errores con 500 genérico, apagado ordenado y sondas de salud.
+- **Network layer in the client** (`public/js/api/client.js`) with explicit **loading, success and error states** in the UI, retry, request timeout and serialized writes · **Capa de red en el cliente** con estados de **carga, éxito y error** en la interfaz, reintento, tiempo máximo y escrituras en serie.
+- **Container**: multi-stage `Dockerfile` (non-root, healthcheck, graceful stop), hardened `docker-compose.yml` and a container smoke test · **Contenedor** multi-etapa, endurecido y con prueba de humo.
+- **CI/CD**: Node 20/22 matrix, coverage and mutation testing, dependency audit that blocks on high severity, container build + smoke test, CodeQL, Dependabot, release workflow publishing to GHCR with provenance and SBOM · **CI/CD** completo.
+- **API contract**: OpenAPI 3.1 (`docs/api/openapi.json`) and a Postman collection (29 requests, including intentional-error scenarios), both **verified against the real server** by contract tests · **Contrato de la API** verificado por tests.
+- Architecture Decision Records (`docs/adr`), operations runbook (`docs/operations.md`) and `docs/backend-api.md` (Axios, Postman, Sentry, Swagger) · ADR, manual de operación e investigación de herramientas.
+- 185 new tests (243 → 428): server unit and HTTP integration, client network layer, and end-to-end UI tests (jsdom + real server) · 185 tests nuevos.
+
+### Changed · Cambiado
+- **The frontend no longer uses LocalStorage**: the server is the source of truth. The client keeps only filters (view state) · **El frontend ya no usa LocalStorage**: la fuente de la verdad es el servidor.
+- Create, complete, edit and delete rules moved from the client domain to the server; the client domain keeps filtering, search, statistics and sanitising of external data · Las reglas de escritura pasan al servidor.
+- `serve:prod` replaced by `npm start` (the Express server serves the frontend with the production security headers) · `serve:prod` sustituido por `npm start`.
+- Mutation testing extended to the server and the network layer (**67 mutants**, all detected) · Prueba de mutación ampliada.
+
+### Removed · Eliminado
+- `public/js/infra/storage.js`, the `serve` dependency and `tools/quality/serve-with-headers.mjs`.
+
+### Known limits · Límites conocidos
+- Data lives in memory and is lost on restart (ADR 0003) · Los datos viven en memoria y se pierden al reiniciar.
+- No authentication yet · Sin autenticación todavía.
+
 ## [2.0.0] - 2026-12-02
 
 ### Added · Añadido
@@ -33,5 +57,6 @@ Todos los cambios relevantes se documentan aquí.
 ### Added · Añadido
 - First release: create, complete, delete and filter tasks; LocalStorage persistence; live statistics; priorities; responsive layout (CSS first, then Tailwind); keyboard accessibility; deployment on Vercel · Primera versión.
 
+[3.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v3.0.0
 [2.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v2.0.0
 [1.0.0]: https://github.com/Unopunto80Jogan/taskflow/releases/tag/v1.0.0

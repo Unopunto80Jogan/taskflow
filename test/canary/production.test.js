@@ -1,7 +1,7 @@
 // TESTS CANARY: comprueban que la web DESPLEGADA está sana. No prueban el código, prueban el despliegue.
 //
 //   npm run test:canary                                  -> contra producción
-//   BASE_URL=http://localhost:3000 npm run test:canary   -> contra un servidor local (npm run serve)
+//   BASE_URL=http://localhost:3000 npm run test:canary   -> contra un servidor local (npm start)
 //
 // Cada test es independiente y falla con un mensaje que dice QUÉ se ha roto y dónde.
 import { test, before } from "node:test";
@@ -87,7 +87,7 @@ test("una ruta inexistente devuelve 404 (no un 200 que oculte errores)", async (
 });
 
 test("SEGURIDAD: no se exponen archivos de configuración ni secretos", async () => {
-  const sensitive = ["/.env", "/.git/config", "/package.json", "/package-lock.json", "/tailwind.config.cjs", "/vercel.json", "/.cursor/mcp.json", "/node_modules/.package-lock.json"];
+  const sensitive = ["/.env", "/.git/config", "/package.json", "/package-lock.json", "/tailwind.config.cjs", "/vercel.json", "/.cursor/mcp.json", "/node_modules/.package-lock.json", "/server/.env", "/server/package.json", "/server/src/index.js", "/Dockerfile", "/docker-compose.yml"];
   const exposed = [];
   for (const path of sensitive) {
     const response = await fetchWithRetry(url(path));
@@ -110,6 +110,95 @@ test("SEGURIDAD: se envían las cabeceras de seguridad (CSP estricta, nosniff, a
   assert.match(header("permissions-policy"), /camera=\(\)/);
 });
 
-test("SEGURIDAD: se sirve por HTTPS cuando el destino es remoto", { skip: BASE_URL.startsWith("http://localhost") }, () => {
+test("SEGURIDAD: se sirve por HTTPS cuando el destino es remoto", { skip: /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(BASE_URL) }, () => {
   assert.ok(BASE_URL.startsWith("https://"), `BASE_URL no es HTTPS: ${BASE_URL}`);
+});
+
+// ================================================================ API REST (Fase 3)
+// Solo comprueban lo que NO modifica datos: una lectura y peticiones que el servidor debe rechazar.
+const apiUrl = (path) => url(`/api/v1${path}`);
+
+/** Petición con tiempo máximo; para las que no se reintentan (POST). */
+async function send(path, { method = "GET", headers = {}, body } = {}) {
+  const res = await fetch(apiUrl(path), { method, headers, body, signal: AbortSignal.timeout(10_000) });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* no era JSON */
+  }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+test("API: /health responde 200 y dice que está viva", async () => {
+  const res = await send("/health");
+  assert.equal(res.status, 200, `GET /api/v1/health devolvió ${res.status}: ¿está desplegado el backend?`);
+  assert.equal(res.json?.status, "ok");
+  assert.match(res.json?.version ?? "", /^\d+\.\d+\.\d+$/);
+});
+
+test("API: /ready responde 200 (puede recibir tráfico)", async () => {
+  const res = await send("/ready");
+  assert.equal(res.status, 200);
+  assert.equal(res.json?.status, "ready");
+});
+
+test("API: GET /tasks devuelve una lista JSON", async () => {
+  const res = await send("/tasks");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") ?? "", /application\/json/);
+  assert.ok(Array.isArray(res.json), "debe ser un array");
+  for (const task of res.json) {
+    assert.deepEqual(Object.keys(task).sort(), ["completed", "createdAt", "id", "priority", "title"], "forma de tarea inesperada");
+  }
+});
+
+test("API: un POST sin título se rechaza con 400 y un error estructurado (y no crea nada)", async () => {
+  const before = (await send("/tasks")).json.length;
+  const res = await send("/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  assert.equal(res.status, 400);
+  assert.equal(res.json?.error?.code, "VALIDATION_ERROR");
+  assert.equal(res.json.error.details?.[0]?.field, "title");
+  assert.equal((await send("/tasks")).json.length, before, "una petición inválida no debe crear tareas");
+});
+
+test("API: un DELETE de una tarea que no existe devuelve 404 (y no borra nada)", async () => {
+  const res = await send("/tasks/canary-no-existe", { method: "DELETE" });
+  assert.equal(res.status, 404);
+  assert.equal(res.json?.error?.code, "NOT_FOUND");
+});
+
+test("API: una ruta inexistente bajo /api devuelve 404 en JSON", async () => {
+  const res = await send("/canary-no-existe");
+  assert.equal(res.status, 404);
+  assert.equal(res.json?.error?.code, "ROUTE_NOT_FOUND");
+});
+
+test("SEGURIDAD API: los errores no filtran trazas ni detalles técnicos", async () => {
+  for (const res of [await send("/tasks/%E0%A4%A"), await send("/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"title":' })]) {
+    assert.ok(res.status >= 400 && res.status < 500, `se esperaba un 4xx y llegó ${res.status}`);
+    assert.doesNotMatch(res.text, /at \w+.*\(.*:\d+:\d+\)|node_modules|\.js:\d+|stack/i, "la respuesta parece contener una traza");
+  }
+});
+
+test("SEGURIDAD API: CORS no está abierto a cualquier origen", async () => {
+  const res = await send("/tasks", { headers: { Origin: "https://sitio-malicioso.example" } });
+  const allowed = res.headers.get("access-control-allow-origin");
+  assert.notEqual(allowed, "*", "la API no debe responder con Access-Control-Allow-Origin: *");
+  assert.notEqual(allowed, "https://sitio-malicioso.example", "un origen no autorizado no debe aceptarse");
+});
+
+test("SEGURIDAD API: las respuestas no se cachean, no anuncian la tecnología y llevan las cabeceras de seguridad", async () => {
+  const res = await send("/tasks");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal(res.headers.get("x-powered-by"), null);
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  assert.match(res.headers.get("content-security-policy") ?? "", /default-src 'self'/);
+});
+
+test("API: informa del límite de peticiones y de su identificador de petición", async () => {
+  const res = await send("/tasks");
+  assert.ok(Number(res.headers.get("ratelimit-limit")) > 0, "falta RateLimit-Limit");
+  assert.ok(res.headers.get("x-request-id"), "falta X-Request-Id");
 });

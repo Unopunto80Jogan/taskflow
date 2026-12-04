@@ -1,4 +1,4 @@
-// Vista: lee y escribe el DOM. No contiene lógica de negocio ni toca LocalStorage.
+// Vista: lee y escribe el DOM. No contiene lógica de negocio ni habla con la red.
 import { filterTasks, getStats, hasActiveCriteria } from "../domain/tasks.js";
 
 /** @typedef {import("../domain/tasks.js").Task} Task */
@@ -39,6 +39,14 @@ export function createView(doc) {
   /** @type {HTMLSelectElement} */ const priorityFilter = must(doc, "#filter-priority");
   /** @type {HTMLButtonElement} */ const clearFiltersButton = must(doc, "#clear-filters");
   /** @type {HTMLElement} */ const resultsCount = must(doc, "#results-count");
+  /** @type {HTMLButtonElement} */ const submitButton = must(doc, "#task-submit");
+  /** @type {HTMLElement} */ const networkStatus = must(doc, "#network-status");
+  /** @type {HTMLElement} */ const networkStatusText = must(doc, "#network-status-text");
+  /** @type {HTMLElement} */ const networkError = must(doc, "#network-error");
+  /** @type {HTMLElement} */ const networkErrorMessage = must(doc, "#network-error-message");
+  /** @type {HTMLElement} */ const retryWrapper = must(doc, "#retry-wrapper");
+  /** @type {HTMLButtonElement} */ const retryButton = must(doc, "#retry-load");
+  /** @type {HTMLButtonElement} */ const dismissErrorButton = must(doc, "#dismiss-error");
   const filterButtons = /** @type {HTMLButtonElement[]} */ ([...doc.querySelectorAll("[data-filter]")]);
 
   /**
@@ -95,10 +103,10 @@ export function createView(doc) {
 
   return {
     /** Elementos sobre los que la aplicación registra eventos. */
-    elements: { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton },
+    elements: { form, list, clearButton, filterButtons, searchInput, priorityFilter, clearFiltersButton, retryButton, dismissErrorButton },
 
     /**
-     * Dibuja el estado completo: lista, filtros, contador y estadísticas.
+     * Dibuja el estado completo: estado de la red, lista, filtros, contador y estadísticas.
      * @param {Readonly<State>} state
      */
     render(state) {
@@ -107,8 +115,19 @@ export function createView(doc) {
         ...visible.map((task) => (task.id === state.editingId ? buildEditElement(task) : buildTaskElement(task, task.id === state.lastAddedId)))
       );
 
+      // Tres estados de red: cargando (indicador), éxito (la lista) y error (alerta con reintento si procede).
+      const loading = state.status === "loading";
+      networkStatus.hidden = !(loading || state.busy);
+      networkStatusText.textContent = loading ? "Cargando tareas…" : "Guardando cambios…";
+      list.setAttribute("aria-busy", String(loading || state.busy));
+      networkError.hidden = state.error === null;
+      networkErrorMessage.textContent = state.error?.message ?? ""; // textContent: el mensaje nunca se interpreta como HTML
+      retryWrapper.hidden = !state.error?.retryable;
+      submitButton.disabled = state.busy; // evita enviar dos veces el formulario mientras se espera al servidor
+
       const filtered = hasActiveCriteria(state.criteria);
-      emptyState.hidden = visible.length > 0;
+      // El mensaje de lista vacía solo tiene sentido cuando ya sabemos que NO hay tareas (no mientras carga ni si falló).
+      emptyState.hidden = visible.length > 0 || state.status !== "ready";
       emptyState.textContent = emptyMessage(state.tasks.length, filtered);
       resultsCount.textContent = state.tasks.length === 0 ? "" : `Mostrando ${visible.length} de ${state.tasks.length} ${state.tasks.length === 1 ? "tarea" : "tareas"}`;
       clearFiltersButton.hidden = !filtered;
