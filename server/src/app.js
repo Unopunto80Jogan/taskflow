@@ -60,7 +60,7 @@ export function createApp({ config, taskService = defaultTaskService, logger = s
 
   // Salud: antes del límite de peticiones, para que un orquestador nunca reciba un 429 al sondear.
   api.get("/health", (_req, res) => {
-    res.status(200).json({ status: "ok", version, uptimeSeconds: Math.round(process.uptime()) });
+    res.status(200).json({ status: "ok", version, uptimeSeconds: Math.round(process.uptime()), storage: config.databaseUrl ? "postgres" : "memory" });
   });
   api.get("/ready", (_req, res) => {
     if (app.locals.state.shuttingDown) return res.status(503).json({ status: "shutting_down" });

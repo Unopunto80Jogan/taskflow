@@ -14,16 +14,12 @@
 //     aplica Vercel desde vercel.json.
 import { createApp } from "../server/src/app.js";
 import { parseEnv } from "../server/src/config/env.js";
+import { vercelEnv } from "../server/src/config/vercel-env.js";
 import { createLazyRepository, createRepository } from "../server/src/repositories/index.js";
 import { createTaskService } from "../server/src/services/task.service.js";
 import { createLogger } from "../server/src/utils/logger.js";
 
-const config = parseEnv({
-  ...process.env,
-  PORT: process.env.PORT ?? "0",
-  SERVE_FRONTEND: "false",
-  TRUST_PROXY: process.env.TRUST_PROXY ?? "true", // Vercel está detrás de un proxy: así el límite de peticiones ve la IP real
-});
+const config = parseEnv(vercelEnv(process.env));
 
 const logger = createLogger({ level: config.logLevel });
 

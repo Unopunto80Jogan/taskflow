@@ -370,6 +370,7 @@ test("/health y /ready responden 200", async () => {
     assert.equal(health.json.status, "ok");
     assert.match(health.json.version, /^\d+\.\d+\.\d+$/);
     assert.equal(typeof health.json.uptimeSeconds, "number");
+    assert.equal(health.json.storage, "memory", "sin DATABASE_URL se declara que los datos viven en memoria");
     const ready = await call("GET", `${API}/ready`);
     assert.equal(ready.status, 200);
     assert.deepEqual(ready.json, { status: "ready" });

@@ -126,3 +126,35 @@ test("el adaptador de Neon envía el lote como UNA transacción, en orden", asyn
   assert.equal(txnCalls.length, 1, "una sola transacción");
   assert.deepEqual(txnCalls[0], [{ text: "DELETE FROM tasks", params: [] }, { text: "INSERT INTO tasks VALUES ($1)", params: ["x"] }]);
 });
+
+// ---------------------------------------------------------------- entorno de Vercel (variables con prefijo)
+
+import { DATABASE_URL_NAMES, vercelEnv } from "../../server/src/config/vercel-env.js";
+
+test("vercelEnv encuentra la cadena de conexión aunque la integración le ponga prefijo (TASKFLOW_DATABASE_URL)", () => {
+  const env = vercelEnv({ TASKFLOW_DATABASE_URL: URL_OK });
+  assert.equal(env.DATABASE_URL, URL_OK);
+  assert.equal(parseEnv(env).databaseUrl, URL_OK);
+});
+
+test("vercelEnv respeta la prioridad: DATABASE_URL explícita gana a las demás", () => {
+  const other = "postgres://otro:x@host/db";
+  assert.equal(vercelEnv({ DATABASE_URL: other, TASKFLOW_DATABASE_URL: URL_OK }).DATABASE_URL, other);
+  assert.equal(vercelEnv({ TASKFLOW_DATABASE_URL: URL_OK, POSTGRES_URL: other }).DATABASE_URL, URL_OK);
+  assert.equal(vercelEnv({ POSTGRES_URL: other }).DATABASE_URL, other);
+  assert.deepEqual([...DATABASE_URL_NAMES], ["DATABASE_URL", "TASKFLOW_DATABASE_URL", "TASKFLOW_POSTGRES_URL", "POSTGRES_URL"]);
+});
+
+test("vercelEnv ignora variables vacías o de espacios y, sin ninguna, deja la memoria", () => {
+  assert.equal(vercelEnv({ DATABASE_URL: "  ", TASKFLOW_DATABASE_URL: URL_OK }).DATABASE_URL, URL_OK);
+  const none = vercelEnv({});
+  assert.equal("DATABASE_URL" in none, false);
+  assert.equal(parseEnv(none).databaseUrl, null);
+});
+
+test("vercelEnv fija lo propio de una función: sin puerto, sin frontend, detrás de un proxy", () => {
+  assert.deepEqual([vercelEnv({}).PORT, vercelEnv({}).SERVE_FRONTEND, vercelEnv({}).TRUST_PROXY], ["0", "false", "true"]);
+  assert.equal(vercelEnv({ PORT: "8080", TRUST_PROXY: "2" }).PORT, "8080");
+  assert.equal(vercelEnv({ TRUST_PROXY: "2" }).TRUST_PROXY, "2");
+  assert.equal(vercelEnv({ SERVE_FRONTEND: "true" }).SERVE_FRONTEND, "false", "el frontend nunca lo sirve la función");
+});
