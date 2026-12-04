@@ -77,7 +77,7 @@ jobs:
           provenance: true # registra cómo, cuándo y desde qué código se construyó
           sbom: true # lista de materiales de software (qué paquetes lleva la imagen)
       - name: Atestación de procedencia
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
