@@ -61,6 +61,17 @@ Se puntúa de 0 a 2 leyendo ambas soluciones:
 | Mutación | ¿Muta estructuras compartidas por error? ¿Hay estado compartido entre instancias? |
 | Documentación | JSDoc o comentarios útiles |
 
+**Resultado** (detalle y justificación en [`rubrica-autor.md`](resultados/rubrica-autor.md)):
+
+| Solución | Legibilidad | Robustez | Mutación | Documentación | Total /8 |
+|----------|:-----------:|:--------:|:--------:|:-------------:|:--------:|
+| Claude | 2 | 2 | 2 | 2 | 8 |
+| ChatGPT | 2 | 2 | 2 | 1 | 7 |
+| Copilot | 2 | 2 | 2 | 0 | 6 |
+| Manual | 2 | 1 | 2 | 1 | 6 |
+
+La diferencia entre las soluciones está en la documentación y, en la manual, en la robustez (`|| 50` convierte `limit: 0` en 50). La mutación empata a 2: ninguna comparte estado entre instancias.
+
 ### 3.5 Observaciones del enfoque con IA
 
 - **Ventaja clara**: la solución salió completa, con validación y JSDoc, en una sola iteración. Los 13 casos pasaron sin retoques.

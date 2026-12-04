@@ -87,6 +87,8 @@ Ninguna de estas diferencias cambia la nota objetiva. Que un asistente lance un 
 
 Las respuestas están en [`resultados/claude/`](resultados/claude/), [`resultados/chatgpt/`](resultados/chatgpt/) y [`resultados/copilot/`](resultados/copilot/). En el documento original de Copilot los textos de C3 y C4 venían intercambiados respecto a este banco (su «C3» trataba de XSS y su «C4» de inmutabilidad); se archivaron según su contenido y queda anotado en la cabecera de cada archivo. La puntuación de la rúbrica está en [`resultados/rubrica-autor.md`](resultados/rubrica-autor.md).
 
+**Resultado (4 preguntas, máximo 32 por asistente):** Claude 32, Copilot 31, ChatGPT 25. La diferencia de ChatGPT viene sobre todo de C4, donde el ejemplo de XSS con `<script>` no se ejecutaría al insertarlo con `innerHTML`, y de ejemplos y limitaciones menos concretos en C1, C2 y C3. Claude no es a ciegas (ver apartado 7).
+
 ### 6.2 Incidentes durante la preparación del banco
 
 El banco se validó antes de usarse y se corrigieron tres problemas propios (ejemplos de por qué hay que verificar también las herramientas de medida):
@@ -127,5 +129,5 @@ npm run ai:score                        # regenera resultados/score.md
 
 1. Para **generar funciones**, un banco de tests automáticos es la forma más fiable de comparar: elimina la opinión. Los tres asistentes superan los 32 tests; **no hay diferencia medible**.
 2. Para **detectar errores**, la comparación objetiva exige conocer de antemano los fallos (`ground-truth.json`); sin eso solo se mide "parece convincente". Los tres detectan los 9, y las diferencias están en las mejoras adicionales que proponen, no en el acierto.
-3. Para **explicar conceptos** no existe una medida puramente objetiva; se necesita rúbrica y evaluador distinto del asistente. Se puntúa con la rúbrica del apartado 6.1 (pendiente).
+3. Para **explicar conceptos** no existe una medida puramente objetiva; se necesita rúbrica y evaluador distinto del asistente. Con la rúbrica del apartado 6.1 se obtuvo: Claude 32/32, Copilot 31/32 y ChatGPT 25/32. Con una sola ejecución y cuatro preguntas, lo defendible es que ChatGPT dio respuestas menos precisas en estas preguntas, no que sea peor en general.
 4. **Lo que sí distingue a los asistentes es el estilo** (validación estricta frente a tolerante, brevedad frente a explicación extensa), y eso es una preferencia, no un resultado. Para elegir uno conviene atender al tipo de tarea: más explicación si se está aprendiendo, más concisión si se revisa código a diario.
