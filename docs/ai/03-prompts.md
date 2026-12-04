@@ -8,18 +8,18 @@ Cada prompt se registra con **objetivo**, **texto exacto**, **herramientas** y *
 
 | ID | Tipo | Tema | Claude | ChatGPT |
 |----|------|------|--------|---------|
-| C1 | Explicar un concepto | Delegación de eventos | [respuesta](resultados/claude/C1.md) | pendiente |
-| C2 | Explicar un concepto | LocalStorage vs cookies vs IndexedDB | [respuesta](resultados/claude/C2.md) | pendiente |
-| C3 | Explicar un concepto | XSS con innerHTML | [respuesta](resultados/claude/C3.md) | pendiente |
-| C4 | Explicar un concepto | Inmutabilidad del estado | [respuesta](resultados/claude/C4.md) | pendiente |
-| B1 | Detectar errores | Progreso de tareas | [respuesta](resultados/claude/B1.md) | pendiente |
-| B2 | Detectar errores | Eliminar tarea | [respuesta](resultados/claude/B2.md) | pendiente |
-| B3 | Detectar errores | Almacenamiento | [respuesta](resultados/claude/B3.md) | pendiente |
-| B4 | Detectar errores | Renderizado | [respuesta](resultados/claude/B4.md) | pendiente |
-| G1 | Generar una función | parseQuickAdd | [respuesta](ejercicios/candidatos/claude/parseQuickAdd.js) | pendiente |
-| G2 | Generar una función | sortTasks | [respuesta](ejercicios/candidatos/claude/sortTasks.js) | pendiente |
-| G3 | Generar una función | debounce | [respuesta](ejercicios/candidatos/claude/debounce.js) | pendiente |
-| G4 | Generar una función | createHistory (experimento con y sin IA) | [respuesta](ejercicios/candidatos/claude/history.js) | pendiente |
+| C1 | Explicar un concepto | Delegación de eventos | [respuesta](resultados/claude/C1.md) | [respuesta](resultados/chatgpt/C1.md) |
+| C2 | Explicar un concepto | LocalStorage vs cookies vs IndexedDB | [respuesta](resultados/claude/C2.md) | [respuesta](resultados/chatgpt/C2.md) |
+| C3 | Explicar un concepto | XSS con innerHTML | [respuesta](resultados/claude/C3.md) | [respuesta](resultados/chatgpt/C3.md) |
+| C4 | Explicar un concepto | Inmutabilidad del estado | [respuesta](resultados/claude/C4.md) | [respuesta](resultados/chatgpt/C4.md) |
+| B1 | Detectar errores | Progreso de tareas | [respuesta](resultados/claude/B1.md) | [respuesta](resultados/chatgpt/B1.md) |
+| B2 | Detectar errores | Eliminar tarea | [respuesta](resultados/claude/B2.md) | [respuesta](resultados/chatgpt/B2.md) |
+| B3 | Detectar errores | Almacenamiento | [respuesta](resultados/claude/B3.md) | [respuesta](resultados/chatgpt/B3.md) |
+| B4 | Detectar errores | Renderizado | [respuesta](resultados/claude/B4.md) | [respuesta](resultados/chatgpt/B4.md) |
+| G1 | Generar una función | parseQuickAdd | [respuesta](ejercicios/candidatos/claude/parseQuickAdd.js) | [respuesta](ejercicios/candidatos/chatgpt/parseQuickAdd.js) |
+| G2 | Generar una función | sortTasks | [respuesta](ejercicios/candidatos/claude/sortTasks.js) | [respuesta](ejercicios/candidatos/chatgpt/sortTasks.js) |
+| G3 | Generar una función | debounce | [respuesta](ejercicios/candidatos/claude/debounce.js) | [respuesta](ejercicios/candidatos/chatgpt/debounce.js) |
+| G4 | Generar una función | createHistory (experimento con y sin IA) | [respuesta](ejercicios/candidatos/claude/history.js) | [respuesta](ejercicios/candidatos/chatgpt/history.js) |
 
 ## Texto exacto de cada prompt
 
