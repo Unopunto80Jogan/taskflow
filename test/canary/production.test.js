@@ -47,12 +47,15 @@ test("el CSS enlazado se sirve, es CSS y contiene las clases de Tailwind que usa
   }
 });
 
-test("el grafo completo de módulos JavaScript se sirve (ningún import roto)", async () => {
-  const entry = firstMatch(home.text, /<script[^>]*type="module"[^>]*src="([^"]+)"/);
+/**
+ * Recorre el grafo de módulos ES que carga una página (sus <script type="module"> y todos sus imports relativos).
+ * @param {string} html HTML de la página @param {string} pageUrl URL de la página
+ */
+async function crawlModules(html, pageUrl) {
+  const entry = firstMatch(html, /<script[^>]*type="module"[^>]*src="([^"]+)"/);
   assert.ok(entry, 'no hay <script type="module" src> en el HTML');
-
   const visited = new Set();
-  const queue = [new URL(entry, url("/")).href];
+  const queue = [new URL(entry, pageUrl).href];
   const problems = [];
   while (queue.length > 0) {
     const moduleUrl = /** @type {string} */ (queue.shift());
@@ -68,9 +71,27 @@ test("el grafo completo de módulos JavaScript se sirve (ningún import roto)", 
     }
     for (const relative of extractRelativeImports(response.text)) queue.push(new URL(relative, moduleUrl).href);
   }
+  return { visited, problems };
+}
+
+test("el grafo completo de módulos JavaScript se sirve (ningún import roto)", async () => {
+  const { visited, problems } = await crawlModules(home.text, url("/"));
   assert.deepEqual(problems, [], `módulos con problemas:\n${problems.join("\n")}`);
   assert.ok(visited.size >= 2, `solo se encontró ${visited.size} módulo(s): ¿se está recorriendo bien el grafo?`);
   console.log(`# módulos verificados: ${visited.size}`);
+});
+
+test("el panel de estadísticas se sirve, con su estructura, y su grafo de módulos no tiene imports rotos", async () => {
+  const page = await fetchWithRetry(url("/dashboard.html"));
+  assert.equal(page.status, 200, `GET /dashboard.html devolvió ${page.status}: ¿se desplegó la versión con el panel?`);
+  assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+  for (const id of ["hero-value", "kpis", "charts", "f-period", "f-priority", "f-label", "f-assignee", "card-weekly", "card-recent"]) {
+    assert.ok(page.text.includes(`id="${id}"`), `falta el elemento #${id} en el panel desplegado`);
+  }
+  const { visited, problems } = await crawlModules(page.text, url("/dashboard.html"));
+  assert.deepEqual(problems, [], `módulos del panel con problemas:\n${problems.join("\n")}`);
+  assert.ok(visited.size >= 3, `solo se encontró ${visited.size} módulo(s) del panel`);
+  console.log(`# módulos del panel verificados: ${visited.size}`);
 });
 
 test(`la página principal responde en menos de ${MAX_MS} ms (mediana de 3 peticiones)`, async () => {
@@ -118,6 +139,11 @@ test("SEGURIDAD: se sirve por HTTPS cuando el destino es remoto", { skip: /^http
 // Solo comprueban lo que NO modifica datos: una lectura y peticiones que el servidor debe rechazar.
 const apiUrl = (path) => url(`/api/v1${path}`);
 
+/** Los 16 campos de una tarea (v3.1). */
+const TASK_KEYS = ["assignee", "checklist", "completed", "completedAt", "createdAt", "description", "dueDate", "id", "labels", "priority", "recurrence", "startDate", "status", "timeSpentMs", "timerStartedAt", "title"];
+/** Si se define (el workflow lo hace en producción), /health debe declarar exactamente este almacenamiento. */
+const EXPECT_STORAGE = process.env.EXPECT_STORAGE || "";
+
 /** Petición con tiempo máximo; para las que no se reintentan (POST). */
 async function send(path, { method = "GET", headers = {}, body } = {}) {
   const res = await fetch(apiUrl(path), { method, headers, body, signal: AbortSignal.timeout(10_000) });
@@ -138,6 +164,12 @@ test("API: /health responde 200 y dice que está viva", async () => {
   assert.match(res.json?.version ?? "", /^\d+\.\d+\.\d+$/);
 });
 
+test("API: /health declara el almacenamiento y, si se exige, es el esperado (una base de datos que no llega no pasa inadvertida)", async () => {
+  const res = await send("/health");
+  assert.ok(["postgres", "memory"].includes(res.json?.storage), `storage inesperado: ${res.json?.storage}`);
+  if (EXPECT_STORAGE) assert.equal(res.json.storage, EXPECT_STORAGE, `se esperaba storage=${EXPECT_STORAGE}: ¿llega DATABASE_URL al despliegue?`);
+});
+
 test("API: /ready responde 200 (puede recibir tráfico)", async () => {
   const res = await send("/ready");
   assert.equal(res.status, 200);
@@ -150,7 +182,7 @@ test("API: GET /tasks devuelve una lista JSON", async () => {
   assert.match(res.headers.get("content-type") ?? "", /application\/json/);
   assert.ok(Array.isArray(res.json), "debe ser un array");
   for (const task of res.json) {
-    assert.deepEqual(Object.keys(task).sort(), ["completed", "createdAt", "id", "priority", "title"], "forma de tarea inesperada");
+    assert.deepEqual(Object.keys(task).sort(), TASK_KEYS, "forma de tarea inesperada");
   }
 });
 
@@ -201,4 +233,47 @@ test("API: informa del límite de peticiones y de su identificador de petición"
   const res = await send("/tasks");
   assert.ok(Number(res.headers.get("ratelimit-limit")) > 0, "falta RateLimit-Limit");
   assert.ok(res.headers.get("x-request-id"), "falta X-Request-Id");
+});
+
+test("API: GET /stats devuelve el informe completo con su forma y las opciones de los filtros", async () => {
+  const res = await send("/stats");
+  assert.equal(res.status, 200, `GET /api/v1/stats devolvió ${res.status}`);
+  assert.match(res.headers.get("content-type") ?? "", /application\/json/);
+  for (const key of ["generatedAt", "totals", "deadlines", "cycleTime", "timeTracking", "checklist", "byPriority", "byLabel", "byAssignee", "weekly", "recentlyCompleted", "filters", "facets"]) {
+    assert.ok(key in res.json, `falta ${key} en el informe`);
+  }
+  assert.equal(typeof res.json.totals.total, "number");
+  assert.equal(res.json.weekly.length, 8, "la tendencia semanal son 8 semanas");
+  assert.deepEqual(res.json.filters, {});
+  assert.ok(Array.isArray(res.json.facets.labels) && Array.isArray(res.json.facets.assignees));
+});
+
+test("API: GET /stats rechaza filtros inválidos con un 400 estructurado", async () => {
+  for (const query of ["priority=urgente", "otro=1", "from=2026-02-30"]) {
+    const res = await send(`/stats?${query}`);
+    assert.equal(res.status, 400, query);
+    assert.equal(res.json?.error?.code, "VALIDATION_ERROR", query);
+  }
+});
+
+test("API: GET /tasks/export descarga el archivo en JSON y en CSV (y rechaza otros formatos)", async () => {
+  const json = await send("/tasks/export");
+  assert.equal(json.status, 200);
+  assert.match(json.headers.get("content-disposition") ?? "", /^attachment; filename="taskflow-\d{4}-\d{2}-\d{2}\.json"$/);
+  assert.equal(json.json?.format, "taskflow-tasks");
+  assert.ok(Array.isArray(json.json?.tasks));
+  const csv = await send("/tasks/export?format=csv");
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get("content-type") ?? "", /text\/csv/);
+  // fetch descarta el BOM al decodificar; que el archivo lo lleve ya lo prueba test/server/transfer.test.js
+  assert.ok(csv.text.replace(/^\uFEFF/, "").startsWith("title,description,status,priority,"), "el CSV debe empezar por la cabecera de columnas");
+  assert.equal((await send("/tasks/export?format=xml")).status, 400);
+});
+
+test("API: POST /tasks/import rechaza un archivo inválido sin importar nada (todo o nada)", async () => {
+  const before = (await send("/tasks")).json.length;
+  const res = await send("/tasks/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tasks: [{ title: "canary" }, { title: "" }] }) });
+  assert.equal(res.status, 400);
+  assert.equal(res.json?.error?.details?.[0]?.field, "tasks[1].title");
+  assert.equal((await send("/tasks")).json.length, before, "una importación inválida no debe crear tareas");
 });

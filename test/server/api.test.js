@@ -675,6 +675,17 @@ test("GET /stats devuelve el informe y rechaza otros verbos", async () => {
   });
 });
 
+test("PATCH con una fecha límite anterior al inicio YA guardado responde 400 con el campo dueDate", async () => {
+  await withServer({}, async ({ call }) => {
+    const created = await call("POST", `${API}/tasks`, { title: "Fechas", startDate: "2026-12-10" });
+    const res = await call("PATCH", `${API}/tasks/${created.json.id}`, { dueDate: "2026-12-01" });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, "VALIDATION_ERROR");
+    assert.equal(res.json.error.details[0].field, "dueDate");
+    assert.equal((await call("GET", `${API}/tasks/${created.json.id}`)).json.dueDate, null, "no se guardó");
+  });
+});
+
 test("GET /stats con filtros: filtra, devuelve las opciones de todas las tareas y rechaza lo inválido", async () => {
   await withServer({}, async ({ call }) => {
     await call("POST", `${API}/tasks`, { title: "A", priority: "high", labels: ["web"], assignee: "Ana" });

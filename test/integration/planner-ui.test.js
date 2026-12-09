@@ -451,3 +451,27 @@ test("las tareas completadas aparecen tachadas en el calendario y las vencidas e
 function $$view(name, $) {
   return $(`[data-view="${name}"]`);
 }
+
+test("al sacar una tarjeta arrastrada del tablero se quita el resaltado de la columna", async (t) => {
+  const { $, $$, click, add, drag, app } = await setup(t);
+  await add("Arrastrable");
+  await click($$("[data-view]").find((b) => b.dataset.view === "board"));
+  const id = app.store.getState().tasks[0].id;
+  await drag($(`.board-column[data-status="done"] .board-cards`), "dragover", id);
+  assert.ok($(`.board-column[data-status="done"] .board-cards`).classList.contains("ring-2"));
+  const leave = new (/** @type {any} */ (app.view.elements.board.ownerDocument.defaultView).Event)("dragleave", { bubbles: true });
+  Object.defineProperty(leave, "relatedTarget", { value: null });
+  $("#board").dispatchEvent(leave);
+  assert.equal($(`.board-column[data-status="done"] .board-cards`).classList.contains("ring-2"), false);
+});
+
+test("importar: si el navegador no puede leer el archivo se avisa y no se llama al servidor", async (t) => {
+  const { $, dom, settle } = await setup(t);
+  const file = new dom.window.File(["title\nx"], "ilegible.csv");
+  Object.defineProperty(file, "text", { value: () => Promise.reject(new Error("sin permiso")) });
+  Object.defineProperty($("#import-file"), "files", { value: [file], configurable: true });
+  $("#import-form").requestSubmit();
+  await later();
+  await settle();
+  assert.match($("#import-error").textContent, /No se pudo leer el archivo/);
+});

@@ -41,6 +41,8 @@ jobs:
             echo "BASE_URL=$INPUT_BASE_URL" >> "$GITHUB_ENV"
           else
             echo "BASE_URL=https://taskflow-eosin-five.vercel.app" >> "$GITHUB_ENV"
+            # En producción la base de datos es obligatoria: si /health dice "memory", los datos se perderían en silencio.
+            echo "EXPECT_STORAGE=postgres" >> "$GITHUB_ENV"
           fi
       # No hace falta npm ci: los canary solo usan módulos integrados de Node.
       - name: Ejecutar tests canary

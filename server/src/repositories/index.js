@@ -12,13 +12,14 @@ import { createPostgresTaskRepository } from "./postgres.repository.js";
  * @param {{ databaseUrl: string | null }} config
  * @param {import("../utils/logger.js").Logger} logger
  * @returns {Promise<TaskRepository>}
+ * @param {{ connect?: (url: string) => Promise<import("../db/migrate.js").Db> }} [deps] `connect` permite probar el camino de PostgreSQL sin red.
  */
-export async function createRepository(config, logger) {
+export async function createRepository(config, logger, { connect = createNeonDb } = {}) {
   if (!config.databaseUrl) {
     logger.info("storage_ready", { driver: "memory", persistent: false });
     return createMemoryTaskRepository();
   }
-  const db = await createNeonDb(config.databaseUrl);
+  const db = await connect(config.databaseUrl);
   const applied = await migrate(db);
   logger.info("storage_ready", { driver: "postgres", persistent: true, migrationsApplied: applied });
   return /** @type {TaskRepository} */ (/** @type {unknown} */ (createPostgresTaskRepository(db)));

@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 Todos los cambios relevantes se documentan aquí.
 
+## [Unreleased]
+
+### Fixed · Corregido
+- **The canary still expected the 5-field task of v3.0.0** and would have failed after every deploy; it now checks the 16-field task and covers `/stats`, export, import, the dashboard page and its module graph, and the storage in use (25 checks). In production it requires `"storage":"postgres"` · **El canary seguía esperando la tarea de 5 campos**; ahora comprueba la actual, y exige PostgreSQL en producción.
+- **Three mutants had become obsolete** (they targeted code that the interface work changed), which turned the mutation job of the CI red; they now point at the current code, and a quick static check lists any obsolete mutant without running the suite · Tres mutantes obsoletos ponían en rojo el trabajo de mutación del CI.
+- The calendar title read "Diciembre De 2026" (a CSS `capitalize` on every word); only the first letter is capitalised now · El título del calendario decía «Diciembre De 2026».
+
+### Changed · Cambiado
+- The container smoke test also checks the timer, export, import, `/stats` and the dashboard (39 checks) · La prueba de humo del contenedor comprueba también lo nuevo (39 comprobaciones).
+- `createRepository` accepts an injected connection, so the PostgreSQL start-up path is tested offline; line coverage is 99.81 % · La conexión de `createRepository` se puede inyectar y se prueba sin red.
+- The READMEs were rewritten as a complete manual: configuration reference, data model and schema, frontend and dashboard, error and report reference, a **map that explains every file in the repository**, and fresh real outputs and screenshots. `test/docs/readme-files.test.js` fails if a tracked file is missing from that map · README completo, con un mapa de todos los archivos comprobado por un test.
+
 ## [3.1.0] - 2026-12-04
 
 ### Added · Añadido
